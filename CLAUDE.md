@@ -101,8 +101,8 @@ ratchets, a lofi bus, a 1-bit dithered Swiss screen). Plan and status: README.md
   / `fit_font` rather than guessing widths. The screen's motion is calm by default (S_MOTN, SET > MOTN on the FM-1,
   GLO > PLAY with projects: below 64 no transitions, no glitch on an action, no slip of a changing value; GLTCH brings
   them back), after a player found the
-  glitches tiring (the owner's pick). The splash (2.1 s,
-  then a 0.4 s wipe; a press skips it and is swallowed; `w_skip_splash` for the site's scripted cores):
+  glitches tiring (the owner's pick). The splash (the MONOMA 26 title card for 3 s, then the MONO2K logo for 3 s,
+  then a 0.4 s wipe; a button press skips it and is swallowed; `w_skip_splash` for the site's scripted cores):
   `m2k_host DIR --splash`, `tools/splash.py DIR`; a frame's instructions, `host/m2k_draw.c` (built as the FM-1 builds).
 - The controls (the owner's, 2026-10-30: "to pick the track is the select knob, and the ALGO always changes the synth
   engine"): SELECT picks the track (Demake's synth; GLO + SELECT the tempo, a held step's note; GRID's black keys pick
@@ -116,11 +116,13 @@ ratchets, a lofi bus, a 1-bit dithered Swiss screen). Plan and status: README.md
   page the catalogue, each sound heard (`cat.quick`: `cat_settle` keeps it at any button or after 3 s untouched, undoable;
   OCT- alone puts the track's own back; a held step's condition and step entry's cursor as ever); `go` opens the page left
   there (`ui.psub`); `knob_speed` scales wide ranges and lists by ms a click (x2 x4 x6; no time between turns, as a script's, x1);
-  LFO's pages are LFO 1 2 3 (DEST WAVE SPD DPTH), then 1+ 2+ 3+ (TRCK TRIG MULT PHAS), `lfo_page` a row each with the cable from
-  what it sends to where it goes; a DEST from OFF at DPTH 64 starts at `LFO_DPTH_ON` (`lfo_wake`); GLO + LFO arms a link
+  LFO's editor shows one selected LFO live, its active row on the knobs and the other below (DEST WAVE SPD DPTH; TRCK TRIG MULT PHAS),
+  ALGORITHM switches rows; SELECT changes tracks; each tap of LFO cycles the editor through LFO 1, 2 and 3. `lfo_edit_page` draws the live trace
+  with a cable from what it sends to where it goes; a DEST from OFF at DPTH 64 starts at `LFO_DPTH_ON` (`lfo_wake`); GLO + LFO arms a link
   (`link_arm`, `link_take`: the next knob of a kit's parameter, any page or track, is the LFO's DEST and TRCK, the first free or
-  the one in view; 10 s, LFO, or GLO + LFO again lets go; not LFO twice, which a quick hand turning pages would arm); SELECT on
-  LFO's pages LFO 1 2 3, the half kept (an armed link follows it), the track on every other page (the owner's, 2026-11-08); `knob_mod`
+  the one in view; 10 s, LFO, or GLO + LFO again lets go); ALGORITHM on the LFO editor changes rows, and LFO cycles the
+  selected LFO; SELECT changes the track on every page
+  (the owner's, 2026-11-08); `knob_mod`
   a marker under any knob an LFO moves; HOME in GRID or step entry the track's notes (`note_cells`, four rows under the knobs'
   columns; a Grids lane track keeps the lanes); `step_card` a held step's card after 500 ms, gone while a knob's value shows;
   GLO > HELP the manual on the device (`HELP`, eleven pages, KNOB 1; the tenth POLY's, the eleventh LIVE, 1.11). UI only: `m2k_draw --hash` the same, its page rows at
