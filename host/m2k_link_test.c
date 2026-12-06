@@ -219,10 +219,11 @@ static void cache_tests(void)
     m2k_pattern(0);
     m2k_pattern(63);
     int kept = cur_pat == 63 && PAT(16)->step[2][5].note == 49 && trigs_of(16) == 1 && PAT(36)->step[0][0].note == 40;
+    int saved = project_save(0);
     store_save();
     m2k_init(4);
     int back = store_load() && PAT(16)->step[2][5].note == 49 && trigs_of(36) == 1 && !strcmp(PAT(0)->name, "CIRCUIT");
-    check(kept && back, "patterns edited, left and come back to keep their steps, through a save and a boot");
+    check(kept && saved && back, "a project save keeps patterns edited and left, through a save and a boot");
 
     m2k_pattern(16);
     seq_play(1);
@@ -246,11 +247,12 @@ static void cache_tests(void)
     int intact = refused && last > 20;
     for (int i = 16; i <= last; i++) intact &= !filled[i] || (trigs_of(i) == 6 * 64 && PAT(i)->step[3][9].note == (uint8_t)(24 + (i * 7 + 15 + 9) % 72));
     printf("     the working image: %u of %u B, patterns full after %d full ones\n", work_img.used, IMG_DATA, last - 15);
+    int saved_full = project_save(0);
     store_save();
     m2k_init(5);
     int stored = store_load();
     for (int i = 16; i <= last; i++) stored &= trigs_of(i) == 6 * 64;
-    check(intact && stored, "patterns full: the next refused, every full one intact, through a save and a boot");
+    check(intact && saved_full && stored, "patterns full: the next refused, every full one intact, through a project save and boot");
 
     /* a near-full store: the project saved as well, both images near their room */
     project_save(0);
@@ -345,7 +347,7 @@ static void writeback_tests(void)
     for (int t = 4; t < 6; t++) for (int s = 0; s < 64; s++) { PAT(0)->step[t][s].flags = ST_TRIG; PAT(0)->step[t][s].note = 72; }
     int mine = trigs_of(0), refused = !project_save(0);
     store_save();
-    int told = refused && saves_failed == failed + 1 && trigs_of(0) == mine;   /* PROJECT FULL; the edits still there */
+    int told = refused && saves_failed == failed && trigs_of(0) == mine;      /* PROJECT FULL; the old commit stays intact */
     for (int i = 16; i < 20; i++) pattern_init_blank(PAT(i));      /* the player INITs four patterns (HOME + SEQ held) */
     int saved = project_save(0);
     store_save();
@@ -360,6 +362,8 @@ static void refused_tests(void)
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
     mark("MYWORK", "MYSND");
+    project_save(0);
+    store_save();
     uint32_t na = 0;
     read_store(&na);
     static uint8_t a[BANK_LEN];
@@ -377,11 +381,14 @@ static void playing_tests(void)
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
     mark("PLAYA", "SNDPA");
+    project_save(0);
+    store_save();
     uint32_t na = 0;
     read_store(&na);
     static uint8_t a[BANK_LEN];
     memcpy(a, rx, na);
     mark("PLAYB", "SNDPB");
+    project_save(0);
     store_save();
     uint8_t q[4 + 256];
     wr32(q, na); wr32(q + 4, crc32(a, na));
@@ -403,6 +410,7 @@ static void playing_tests(void)
     check(held && ok, "while it plays: a write's pieces and its END answered PLAYING, nothing erased; it goes on once it stands");
 
     mark("PLAYC", "SNDPC");
+    project_save(0);
     store_save();
     wr32(q, na); wr32(q + 4, crc32(a, na));
     ok = req(LK_BEGIN, q, 8) == LK_OK;
@@ -418,34 +426,111 @@ static void playing_tests(void)
     check(waits && stored() && marked("PLAYC", "SNDPC"), "a write that stalls while it plays: the FM-1's state written back once it stands");
 }
 
-/* a save rewrites only what changed: one the flash holds already writes nothing, a knob turned the sectors it moved */
+/* live edits are excluded; an explicit pattern save persists only that pattern's committed copy */
 static void save_tests(void)
 {
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
+    project_save(0);
     store_save();
     int e0 = flash_erases, w0 = flash_writes;
     store_save();
     int same = flash_erases == e0 && flash_writes == w0;
     m2k_pattern(3);
-    PAT(3)->kit[2][P_PAN] ^= 1;                  /* a knob, a detent: the store as long as it was */
+    int before = PAT(3)->kit[2][P_PAN];
+    PAT(3)->kit[2][P_PAN] ^= 1;
     int pan = PAT(3)->kit[2][P_PAN];
     e0 = flash_erases;
     flash_faults = 0;
     store_save();
-    int few = flash_erases - e0;
     m2k_init(2);
+    int discarded = stored() && PAT(3)->kit[2][P_PAN] == before;
+    m2k_pattern(3);
+    PAT(3)->kit[2][P_PAN] = pan;
+    int one = pattern_save();
+    e0 = flash_erases;
+    store_save();
+    int few = flash_erases - e0;
+    m2k_init(3);
     int back = stored() && PAT(3)->kit[2][P_PAN] == pan;
-    printf("     a save after a knob turned: %d of %u sectors erased\n", few, (unsigned)(BANK_LEN / 4096u));
-    check(same && few >= 1 && few <= 2 && back && !flash_faults, "a save the flash holds already writes nothing; a knob turned rewrites its sector and the header's");
+    printf("     a pattern save: %d of %u sectors erased\n", few, (unsigned)(BANK_LEN / 4096u));
+    check(same && discarded && one && few >= 1 && few <= 2 && back && !flash_faults,
+          "live pattern edits stay out of flash until SAVE; an explicit pattern save survives reboot");
 }
 
-/* GLO > MIDI's channel turned on the panel: saved once it has stood 3 s, there after a power cycle */
+static int committed_param(int slot, int pattern, int track, int param)
+{
+    static m2k_pattern_t p;
+    int n;
+    const uint8_t *b = img_get(&proj[slot], pattern, &n);
+    return n && pat_unpack(&p, b, n) ? p.kit[track][param] : -1;
+}
+
+static void selective_save_tests(void)
+{
+    memset(flash, 0xFF, sizeof flash);
+    m2k_init(1);
+    project_save(0);
+    store_save();
+
+    int base0 = PAT(0)->kit[0][P_VOL], base1 = PAT(1)->kit[0][P_VOL];
+    int saved0 = (base0 + 1) & 127, unsaved1 = (base1 + 1) & 127;
+    m2k_pattern(0);
+    PAT(0)->kit[0][P_VOL] = (uint8_t)saved0;
+    m2k_frame(0);
+    m2k_frame(7000);
+    m2k_button(B_SAVE, 1); m2k_button(B_SAVE, 0);
+    int one = m2k_dirty();
+    m2k_pattern(1);
+    PAT(1)->kit[0][P_VOL] = (uint8_t)unsaved1;
+    store_save();
+
+    m2k_init(2);
+    int only_one = stored() && PAT(0)->kit[0][P_VOL] == saved0 && PAT(1)->kit[0][P_VOL] == base1;
+    m2k_pattern(1);
+    PAT(1)->kit[0][P_VOL] = (uint8_t)unsaved1;
+    int whole = project_save(0);
+    store_save();
+    m2k_init(3);
+    int both = stored() && PAT(0)->kit[0][P_VOL] == saved0 && PAT(1)->kit[0][P_VOL] == unsaved1;
+    check(one && only_one && whole && both,
+          "short pattern commits survive alone; a whole-project commit includes the other live edits");
+}
+
+static void project_confirm_tests(void)
+{
+    m2k_init(1);
+    m2k_dirty();
+    m2k_frame(0);
+    m2k_frame(7000);
+    int before = committed_param(0, 0, 0, P_VOL);
+    int changed = (before + 1) & 127;
+    PAT(0)->kit[0][P_VOL] = (uint8_t)changed;
+
+    m2k_button(B_SAVE, 1);
+    m2k_frame(7701);
+    int armed = ask.kind == ASK_PROJ_SAVE && !m2k_dirty() && committed_param(0, 0, 0, P_VOL) == before;
+    m2k_button(B_SAVE, 0);
+    m2k_button(B_OCTD, 1); m2k_button(B_OCTD, 0);
+    int cancelled = ask.kind == ASK_NONE && !m2k_dirty() && committed_param(0, 0, 0, P_VOL) == before;
+
+    m2k_button(B_SAVE, 1);
+    m2k_frame(8401);
+    int asked_again = ask.kind == ASK_PROJ_SAVE;
+    m2k_button(B_SAVE, 0);
+    m2k_button(B_OCTU, 1); m2k_button(B_OCTU, 0);
+    int confirmed = ask.kind == ASK_NONE && m2k_dirty() && committed_param(0, 0, 0, P_VOL) == changed;
+    check(armed && cancelled && asked_again && confirmed,
+          "long SAVE waits for OCT+; OCT- cancels without committing the project");
+}
+
+/* settings stay in RAM until an explicit SAVE action commits them */
 static void setting_tests(void)
 {
     static int16_t buf[256];
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
+    project_save(0);
     store_save();
     m2k_dirty();
     ui.page = PG_GLO; ui.sub = GS_MIDI;
@@ -453,29 +538,44 @@ static void setting_tests(void)
     edit(0, 1);
     int v = store_.set[S_MCH], early = m2k_dirty();
     for (int f = 0; f < 44100 * 3 + 4410; f += 128) m2k_render(buf, 128);
-    if (m2k_dirty()) save_due = 1;               /* the glue's loop */
-    if (save_due && !m2k_playing() && !lk_open) { store_save(); save_due = 0; }
+    int delayed = m2k_dirty();
     m2k_init(2);
-    check(!early && v > 0 && store_load() && store_.set[S_MCH] == v, "a setting turned is saved once it stands, there after a power cycle");
+    int old = store_load() && store_.set[S_MCH] != v;
+    m2k_setting(S_MCH, v);
+    m2k_frame(100);
+    m2k_frame(7000);                              /* the FM-1's splash swallows button presses */
+    m2k_button(B_SAVE, 1); m2k_button(B_SAVE, 0);
+    int asked = m2k_dirty();
+    if (asked) store_save();
+    m2k_init(3);
+    int back = store_load() && store_.set[S_MCH] == v;
+    check(!early && !delayed && old && asked && v > 0 && back,
+          "a setting is not auto-saved, but is stored with an explicit SAVE");
 }
 
 /* GLO > SET > DEMO on the FM-1: A01-A04 back, A05 the player's kept */
 static void demo_tests(void)
 {
     m2k_init(1);
-    for (uint32_t ms = 0; ms <= 3000; ms += 500) m2k_frame(ms);
+    for (uint32_t ms = 0; ms <= 6500; ms += 500) m2k_frame(ms);
     m2k_pattern(4);
     memset(PAT(4)->name, 0, 8); memcpy(PAT(4)->name, "MINE", 4);
     for (int s = 0; s < 64; s++) PAT(4)->step[0][s].flags = ST_TRIG;
     m2k_pattern(0);
     memset(PAT(0)->name, 0, 8); memcpy(PAT(0)->name, "WIPED", 5);
-    ui.page = PG_GLO; ui.sub = GS_SET; ui.now = 3200;
-    int dk = knob_param(PG_GLO, GS_SET, 2) == SETTING(23);
-    edit(2, 1);
+    ui.page = PG_GLO; ui.sub = GS_SET; ui.now = 6500;
+    int dk = -1;
+    for (int k = 0; k < 4; k++)
+        if (knob_param(PG_GLO, GS_SET, k) == SETTING(23)) dk = k;
+    check(knob_param(PG_GLO, GS_SET, 0) == SETTING(22) &&
+          knob_param(PG_GLO, GS_SET, 1) == SETTING(23) &&
+          knob_param(PG_GLO, GS_SET, 2) == SETTING(S_MOTN) &&
+          knob_param(PG_GLO, GS_SET, 3) == NONE, "GLO > SET on FM-1: WIPE, DEMO, MOTN on knobs 1-3");
+    if (dk >= 0) edit(dk, 1);
     m2k_button(B_OCTU, 1); m2k_button(B_OCTU, 0);   /* YES */
     int mine = 0;
     for (int s = 0; s < 64; s++) mine += PAT(4)->step[0][s].flags & ST_TRIG;
-    check(dk && !strcmp(PAT(0)->name, "CIRCUIT") && !strcmp(PAT(3)->name, "LANTERN") && !strcmp(PAT(4)->name, "MINE") && mine == 64 &&
+    check(dk >= 0 && !strcmp(PAT(0)->name, "CIRCUIT") && !strcmp(PAT(3)->name, "LANTERN") && !strcmp(PAT(4)->name, "MINE") && mine == 64 &&
           !strcmp(ui.toast2, "A01-A04, THE REST KEPT"), "DEMO: A01-A04 back, A05 the player's kept, the message says so");
 }
 
@@ -488,6 +588,7 @@ static void fuzz_tests(void)
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
     for (int i = 16; i < 20; i++) { m2k_pattern(i); fill(i, i); }
+    project_save(0);
     store_save();
     uint32_t h[4];
     st_read(BANK_AT, h, 16);
@@ -525,6 +626,8 @@ int main(int argc, char **argv)
     memset(flash, 0xFF, sizeof flash);
     m2k_init(1);
     check(!store_load(), "an erased flash holds no store: the factory's bank stays");
+    int empty_info = req(LK_INFO, 0, 0) == LK_FLASH && flash_erases == 0 && flash_writes == 0;
+    check(empty_info, "INFO on an erased flash reports no committed store and writes nothing");
 
     check(crc32((const uint8_t *)"123456789", 9) == 0xCBF43926u, "the store's CRC-32 is the editor's (zlib's): 123456789, CBF43926");
     uint8_t f0[4] = {0x00, 0x59, 0x11, 0x00};
@@ -534,8 +637,14 @@ int main(int argc, char **argv)
           "HELLO: the link's version, 64 patterns, 1 project, 128 sounds, the name, the image's room");
 
     mark("LINKA", "SNDA");
+    project_save(0);
+    store_save();
+    mark("UNSAVE", "UNSND");
+    int read_erases = flash_erases, read_writes = flash_writes;
     uint32_t na = 0;
-    check(read_store(&na) && na > 1000u, "the store read out: saved first, 128 bytes a reply, its CRC-32 agrees");
+    int read_only = read_store(&na) && na > 1000u && flash_erases == read_erases && flash_writes == read_writes &&
+                     marked("UNSAVE", "UNSND");
+    check(read_only, "the editor reads the committed store without saving live edits");
     printf("     store %u B, the longest reply %d wire bytes\n", na, wire_max);
     check(wire_max <= 3 * 64, "a reply fits the platform's SysEx queue (64 USB-MIDI packets) without waiting");
     static uint8_t a[BANK_LEN];
@@ -547,6 +656,7 @@ int main(int argc, char **argv)
     }
 
     mark("LINKB", "SNDB");
+    project_save(0);
     store_save();
     check(stored() && marked("LINKB", "SNDB"), "(a second state saved)");
     flash_faults = 0;
@@ -556,6 +666,8 @@ int main(int argc, char **argv)
     check(flash_faults == 0, "no byte programmed without its erase");
 
     mark("LINKC", "SNDC");
+    project_save(0);
+    store_save();
     check(write_store(a, na, crc32(a, na) ^ 1u, ~0u) == LK_CRC && marked("LINKC", "SNDC"),
           "a wrong CRC is refused: the FM-1 keeps what it plays");
     check(stored() && marked("LINKC", "SNDC"), "and its own state is back in the flash");
@@ -605,6 +717,8 @@ int main(int argc, char **argv)
     setting_tests();
     demo_tests();
     fuzz_tests();
+    selective_save_tests();
+    project_confirm_tests();
 
     uint8_t pk[10] = {0, 1, 2, 0x7F, 0x80, 0xFF, 0x55, 0xAA, 0x01, 0xFE}, pw[16];
     uint32_t pn = ota_pack7(pk, 10, pw);

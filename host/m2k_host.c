@@ -45,8 +45,9 @@ typedef struct { int ms; char kind; int a, b; const char *shot; } ev_t;
  * screenshot, c the platform's meter (m2k_cpu: a the first core's %, b the second's in its low 12 bits, the shorts
  * over them), g the FM-1's CPU guard called b times at a % with the ring empty (m2k_guard, as a render's) */
 static const ev_t TOUR[] = {
-    {1200, 's', 0, 0, "00_boot"},             /* (the splash's waterfall) */
-    {2520, 's', 0, 0, "01_home_stopped"},     /* (the splash 2.1 s, its wipe into HOME 0.4 s) */
+    {1200, 's', 0, 0, "00_boot"},             /* (the MONO2K logo) */
+    {2100, 'b', B_PLAY, 1, 0}, {2120, 'b', B_PLAY, 0, 0},   /* (skip the intro for the rest of the tour) */
+    {2520, 's', 0, 0, "01_home_stopped"},     /* (the wipe has finished) */
     {2560, 'b', B_PLAY, 1, 0}, {2580, 'b', B_PLAY, 0, 0},
     {3400, 's', 0, 0, "02_home_playing"},
     {3500, 'e', E_K3, 4, 0}, {3560, 's', 0, 0, "03_home_tempo_roll"}, {3900, 's', 0, 0, "04_home_tempo"},
@@ -57,8 +58,8 @@ static const ev_t TOUR[] = {
     {7000, 'b', B_ENV, 1, 0}, {7020, 'b', B_ENV, 0, 0}, {7090, 's', 0, 0, "08_amp_dissolve"}, {7600, 's', 0, 0, "09_amp"},
     {7700, 'b', B_SEL, 1, 0}, {7720, 'b', B_SEL, 0, 0}, {8300, 's', 0, 0, "10_filt"},
     {8400, 'b', B_FX, 1, 0}, {8420, 'b', B_FX, 0, 0}, {8900, 's', 0, 0, "11_fx_eq"},
-    {9000, 'b', B_FX, 1, 0}, {9020, 'b', B_FX, 0, 0}, {9500, 's', 0, 0, "12_fx_delay"},
-    {9600, 'b', B_FX, 1, 0}, {9620, 'b', B_FX, 0, 0}, {9700, 'e', E_K2, 30, 0}, {10200, 's', 0, 0, "13_fx_destroy"},
+    {9000, 'e', E_ALGO, 1, 0}, {9500, 's', 0, 0, "12_fx_delay"},
+    {9600, 'e', E_ALGO, 1, 0}, {9700, 'e', E_K2, 30, 0}, {10200, 's', 0, 0, "13_fx_destroy"},
     {10300, 'b', B_LFO, 1, 0}, {10320, 'b', B_LFO, 0, 0}, {11200, 's', 0, 0, "14_lfo"},
     {11300, 'b', B_GLO, 1, 0}, {11320, 'b', B_GLO, 0, 0}, {11900, 's', 0, 0, "15_glo_time"},
     {12000, 'b', B_GLO, 1, 0}, {12020, 'b', B_GLO, 0, 0}, {12600, 's', 0, 0, "16_glo_bus"},
@@ -80,7 +81,7 @@ static const ev_t TOUR[] = {
 };
 
 /* the manual's scenes: B01's T1 with a trig of each of the eight types on every other step, in GRID (30); step 5's
- * FILTER trig held (31); the sound library, SYN > SND (25); GLO > IN (32); and on, T1's AMP and LFO pages (09b, 14b) */
+ * FILTER trig held (31); the sound library, SYN > SND (25); GLO > IN (32); and on, T1's AMP and LFO editor (09b, 14b) */
 static const ev_t MANUAL[] = {
     {2600, 'b', B_SEQ, 1, 0}, {2620, 'b', B_SEQ, 0, 0},
     {3400, 's', 0, 0, "30_grid_trig_types"},
@@ -197,7 +198,7 @@ static const ev_t HOME2_TOUR[] = {
 };
 
 /* the workflow's screens (the manual's): GRID on HOME with T4's notes (38), a step held: its card (39), an LFO linked:
- * GLO + LFO on ENV, the prompt (40), KNOB 2 (DEC) turned, the knob moving (41), GLO > HELP (42), the LFO page's rest (43) */
+ * GLO + LFO on ENV, the prompt (40), KNOB 2 (DEC) turned, the knob moving (41), GLO > HELP (42), LFO 2's editor (43) */
 static const ev_t WORK_TOUR[] = {
     {2600, 'b', B_PLAY, 1, 0}, {2620, 'b', B_PLAY, 0, 0},
     {2700, 'e', E_SELECT, 1, 0}, {2720, 'e', E_SELECT, 1, 0}, {2740, 'e', E_SELECT, 1, 0},
@@ -209,7 +210,8 @@ static const ev_t WORK_TOUR[] = {
     {7500, 'b', B_GLO, 1, 0}, {7560, 'b', B_LFO, 1, 0}, {7580, 'b', B_LFO, 0, 0}, {7620, 'b', B_GLO, 0, 0},
     {8000, 's', 0, 0, "40_lfo_link"},
     {8100, 'e', E_K2, 1, 0}, {9700, 's', 0, 0, "41_lfo_moved"},
-    {9800, 'b', B_LFO, 1, 0}, {9820, 'b', B_LFO, 0, 0}, {10500, 's', 0, 0, "43_lfo_rows"},
+    {9800, 'b', B_LFO, 1, 0}, {9820, 'b', B_LFO, 0, 0},
+    {9900, 'b', B_LFO, 1, 0}, {9920, 'b', B_LFO, 0, 0}, {10500, 's', 0, 0, "43_lfo2"},
     {10600, 'b', B_GLO, 1, 0}, {10620, 'b', B_GLO, 0, 0},
     {11100, 'b', B_GLO, 1, 0}, {11120, 'b', B_GLO, 0, 0}, {11500, 'b', B_GLO, 1, 0}, {11520, 'b', B_GLO, 0, 0},
     {11900, 'b', B_GLO, 1, 0}, {11920, 'b', B_GLO, 0, 0}, {12300, 'b', B_GLO, 1, 0}, {12320, 'b', B_GLO, 0, 0},
@@ -515,16 +517,22 @@ static int text_sweep(void)
     ui.grid = 0;
     PAT(cur_pat)->glob[G_POLY1] = 0;
     poly_sync();
-    /* the LFO page with every row at its longest: another track's parameter, the slowest and fastest rates, no depth */
-    ui.page = PG_LFO; ui.sub = 0; ui.trk = 0;
+    /* all three LFO editors and both parameter rows at their longest values */
+    ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 0; ui.lfo_row = 0; ui.trk = 0;
     for (int sp = 0; sp < 128; sp += 9) {
         for (int l = 0; l < 3; l++) {
             uint8_t *b = &PAT(cur_pat)->kit[0][P_LFO + 8 * l];
             b[L_DEST] = (uint8_t)(1 + (sp + l * 11) % P_COUNT); b[L_TRCK] = trck_enc((l + 1) % M2K_TRACKS6);
             b[L_SPD] = (uint8_t)sp; b[L_MULT] = (uint8_t)(l * 40); b[L_DPTH] = l == 2 ? 64 : (uint8_t)(l ? 0 : 127);
         }
-        now += 3000; ui.trans_t = 0; ui.toast_t = 0; ui.card_t = 0; ui.focus_t = 0;
-        m2k_frame(now); ta_check((int)now);
+        for (int l = 0; l < 3; l++) {
+            ui.lfo_sel = (uint8_t)l;
+            for (int row = 0; row < 2; row++) {
+                ui.lfo_row = (uint8_t)row;
+                now += 3000; ui.trans_t = 0; ui.toast_t = 0; ui.card_t = 0; ui.focus_t = 0;
+                m2k_frame(now); ta_check((int)now);
+            }
+        }
     }
     /* HOME's note cells at their fullest, and a held step's card with every long value */
     m2k_init(2002);
@@ -596,11 +604,16 @@ static int text_sweep(void)
 }
 
 /* events against the screen's clock, a screenshot where asked, the sound rendered between */
-static void run_events(const ev_t *E, const char *out)
+static void run_events(const ev_t *E, const char *out, int skip_intro)
 {
     char path[512];
     int16_t blkbuf[256];
     int ms = 0, ei = 0;
+    if (skip_intro) {
+        m2k_frame(0);
+        m2k_button(B_PLAY, 1);
+        m2k_button(B_PLAY, 0);
+    }
     for (int s = 0; ; s += 128) {
         int now = (int)((int64_t)s * 1000 / M2K_SR);
         while (E[ei].ms <= now) {
@@ -1334,7 +1347,7 @@ static int mo_hung(void)
 static uint32_t ux_now;
 static void ux_ms(int ms) { for (int i = 0; i < ms; i += 20) m2k_frame(ux_now += 20); }
 static void ux_tap(int b) { m2k_button(b, 1); ux_ms(40); m2k_button(b, 0); ux_ms(40); }
-static void ux_init(uint32_t seed) { m2k_init(seed); ux_now = 100000; m2k_frame(ux_now); ux_ms(SPLASH_MS + WIPE_MS + 100); }   /* (past the splash) */
+static void ux_init(uint32_t seed) { m2k_init(seed); ux_now = 100000; m2k_frame(ux_now); ux_ms(SPLASH_TOTAL_MS + WIPE_MS + 100); }   /* (past the splash) */
 static int ux_white(int w) { for (int k = 0; k < M2K_KEYS; k++) if (ui.kw[k] == w) return k; return -1; }
 static int ux_black(int b) { for (int k = 0; k < M2K_KEYS; k++) if (ui.kb[k] == b) return k; return -1; }
 static void ux_audio(int n) { static int16_t b[2 * 1024]; for (n &= ~15; n > 0; n -= 1024) m2k_render(b, n < 1024 ? n : 1024); }
@@ -2725,8 +2738,7 @@ static int selftest(void)
         memcpy(store_buf, good, (size_t)n);
         CHECK(whole && m2k_store_unpack(n) == 1, "store: one cut short or damaged is refused whole, what was open stays");
     }
-    /* a setting turned (GLO > MIDI's channel) is the store's: saved once it has stood 3 s, not once a detent; one set to
-     * what it was is no change */
+    /* settings stay live in RAM until an explicit SAVE asks the platform to persist them */
     {
         static int16_t sb[2 * 128];
         m2k_init(19);
@@ -2745,8 +2757,8 @@ static int selftest(void)
         int same = !m2k_dirty();
         int n = m2k_store_pack();
         m2k_init(20);
-        CHECK(!early && due && once && same && v > 0 && m2k_store_unpack(n) == 1 && store_.set[S_MCH] == v,
-              "settings: a turn saved 3 s after its last detent, once; set alike, nothing; it comes back with the store");
+        CHECK(!early && !due && once && same && v > 0 && m2k_store_unpack(n) == 1 && store_.set[S_MCH] == v,
+              "settings: turning them does not request flash storage; an explicit store pack keeps their live values");
     }
     /* damaged stores (bytes flipped, cut short) and patterns of every layout (bytes flipped): each refused, or loaded
      * with its values in range, then played and drawn (under the sanitizers: nothing reaches past a table) */
@@ -3263,7 +3275,7 @@ static int selftest(void)
         printf("     INITs at their homes: the closest two %s and %s, %.1f apart (crossings, the slope's, decay)\n", MI[ca].name, MI[cb].name, close);
         CHECK(!alike, "INIT: the sixteen machines with a sound of their own sound apart at their home notes");
     }
-    /* ALGORITHM on EDIT: a sound still its machine's INIT (or kit_default's, the INIT before) takes the next machine's
+    /* ALGORITHM on HOME/GLO: a sound still its machine's INIT (or kit_default's, the INIT before) takes the next machine's
      * whole INIT, an FX its amp (HOLD 127) with it; a sound shaped keeps its chain and takes the page alone. The
      * selector's order: the ten tonal machines first, then the drums, the noises, the FX */
     {
@@ -3276,7 +3288,7 @@ static int selftest(void)
               "the SWAV family's badge: SWV, SWAV-PUL's too");
         m2k_init(50);
         m2k_pattern(16);                                          /* B01, the INIT pattern: T1 GND-SIN at its INIT */
-        ui.trk = 0; ui.page = PG_SYN; ui.sub = 0;
+        ui.trk = 0; ui.page = PG_HOME; ui.sub = 0;
         m2k_pattern_t w;
         pat_init(&w, "X");
         m2k_encoder(E_ALGO, 1);                                   /* -> SWAV-SAW */
@@ -3300,6 +3312,31 @@ static int selftest(void)
                  pat[16].kit[0][P_DEC] == 127;
         CHECK(whole && page && old && fx, "ALGORITHM: an INIT sound takes the next machine's whole INIT (an FX its amp); a shaped one its page, the chain kept");
     }
+    /* FM-1 buttons glow softly at rest and come up full when their page, mode or press is active */
+    {
+        m2k_init(50);
+        ui.oct[ui.trk] = 0;
+        const uint8_t *B = m2k_leds() + M2K_KEYS;
+        int idle = 1;
+        for (int b = 0; b < B_COUNT; b++)
+            idle &= B[b] == (b == B_HOME ? 255 : M2K_BTN_LED_DEFAULT);
+        m2k_button(B_SAVE, 1);
+        int pressed = m2k_leds()[M2K_KEYS + B_SAVE] == 255;
+        m2k_init(51);
+        m2k_button(B_SEQ, 1); m2k_button(B_SEQ, 0);
+        int selected = ui.grid && m2k_leds()[M2K_KEYS + B_SEQ] == 255;
+        m2k_init(52);
+        ui.page = PG_LFO; ui.link = 1;
+        int selected_lfo = m2k_leds()[M2K_KEYS + B_LFO] == 255;
+        m2k_init(53);
+        ui.page = PG_ARP; sq.arp_hold[ui.trk] = 1;
+        int selected_arp = m2k_leds()[M2K_KEYS + B_ARP] == 255;
+        m2k_init(54);
+        sq.playing = 1;
+        int playing = m2k_leds()[M2K_KEYS + B_PLAY] == 255;
+        CHECK(idle && pressed && selected && selected_lfo && selected_arp && playing,
+              "buttons: the 12 menu and two octave LEDs glow softly at rest, full when selected or pressed");
+    }
     /* the notes that fit the sound: a machine picked or INITed puts its track's new trigs, pads and keys on its home
      * note, each track's keyboard octave its own (OCT- / OCT+ the track in view's); an INIT pattern opened, every
      * track at home: DRM-KICK at C2 from the keys' first C, not the zap of C4 */
@@ -3319,10 +3356,11 @@ static int selftest(void)
         m2k_track(0);
         m2k_button(B_OCTU, 1); m2k_button(B_OCTU, 0);             /* T1's octave up, T2's kept */
         const uint8_t *L = m2k_leds();                            /* OCT- lit for an octave down: the track in view's */
-        int own = ui.oct[0] == 0 && ui.oct[1] == -2 && !L[M2K_KEYS + B_OCTD] && !L[M2K_KEYS + B_OCTU];
+        int own = ui.oct[0] == 0 && ui.oct[1] == -2 && L[M2K_KEYS + B_OCTD] == M2K_BTN_LED_DEFAULT &&
+                  L[M2K_KEYS + B_OCTU] == M2K_BTN_LED_DEFAULT;
         m2k_track(1);
         L = m2k_leds();
-        own &= L[M2K_KEYS + B_OCTD] && !L[M2K_KEYS + B_OCTU];
+        own &= L[M2K_KEYS + B_OCTD] == 255 && L[M2K_KEYS + B_OCTU] == M2K_BTN_LED_DEFAULT;
         m2k_key(7, 1);
         own &= trk[1].note == 36;
         m2k_key(7, 0);
@@ -3510,53 +3548,102 @@ static int selftest(void)
             CHECK(entry && waits && still && started && rec0 && now && off && midi && ext,
                   "REC + PLAY stopped: Ready, the first note starts it on step 1, recorded; PLAY again now; REC off; MIDI; SYIN plays");
         }
-        /* SELECT: the track, round, on every page but LFO's (there the LFO: the workflow's test), the page as it was;
-         * ALGORITHM: the track's machine on every page (the owner's: "ALGO always changes the synth engine"), the page and
-         * the track as they were; a section's button turns its pages */
+        /* SELECT: the track on every page; ALGORITHM: the machine or the page's subpage; section buttons still cycle */
         {
             m2k_init(41);
-            static const uint8_t PGS[5] = {PG_HOME, PG_AMP, PG_LFO, PG_GLO, PG_SYN};
-            int trk = 1, mach = 1;
-            for (int i = 0; i < 5; i++) {
+            static const uint8_t PGS[8] = {PG_HOME, PG_AMP, PG_FILT, PG_FX, PG_LFO, PG_GLO, PG_SYN, PG_ARP};
+            static const uint8_t FX_FIRST[4] = {P_EQF, P_DSND, P_BITS, P_MODT};
+            int trk = 1, mach = 1, fx_groups = 1, page_cycles = 1, button_pages = 1;
+            const int original_machine = PAT(cur_pat)->machine[5];
+            for (int i = 0; i < 8; i++) {
                 ui.page = PGS[i]; ui.sub = 1 % nsub(PGS[i]); ui.trk = 5;
                 const int sub = ui.sub;
-                if (PGS[i] != PG_LFO) {
-                    m2k_encoder(E_SELECT, 1);
-                    trk &= ui.trk == (5 + 1) % M2K_TRACKS && ui.page == PGS[i] && ui.sub == sub;
-                    m2k_encoder(E_SELECT, -1);
-                    trk &= ui.trk == 5;
-                }
+                m2k_encoder(E_SELECT, 1);
+                trk &= ui.trk == (5 + 1) % M2K_TRACKS && ui.page == PGS[i] && ui.sub == sub;
+                m2k_encoder(E_SELECT, -1);
+                trk &= ui.trk == 5;
                 int m0 = PAT(cur_pat)->machine[5];
-                m2k_encoder(E_ALGO, 1);
-                mach &= PAT(cur_pat)->machine[5] == M_ORDER[(m_place(m0) + 1) % M_COUNT] && ui.page == PGS[i] &&
-                        ui.sub == sub && ui.trk == 5;
-                m2k_encoder(E_ALGO, -1);
-                mach &= PAT(cur_pat)->machine[5] == m0;
+                if (PGS[i] == PG_LFO) {
+                    ui.lfo_row = 0;
+                    m2k_encoder(E_ALGO, 1);
+                    mach &= ui.lfo_row == 1 && PAT(cur_pat)->machine[5] == m0 &&
+                            ui.page == PGS[i] && ui.sub == sub && ui.trk == 5;
+                    m2k_encoder(E_ALGO, -1);
+                    mach &= ui.lfo_row == 0 && PAT(cur_pat)->machine[5] == m0;
+                } else if (PGS[i] == PG_FX) {
+                    for (int j = 0; j < 4; j++) {
+                        for (int k = 0; k < 4; k++)
+                            fx_groups &= knob_at(k) == FX_FIRST[ui.sub] + k;
+                        m2k_encoder(E_ALGO, 1);
+                    }
+                    fx_groups &= ui.sub == sub;
+                    m2k_encoder(E_ALGO, -1);
+                    fx_groups &= ui.sub == (sub + 3) % 4 && PAT(cur_pat)->machine[5] == m0;
+                    ui.now = 1000; m2k_button(B_FX, 1); m2k_button(B_FX, 0);
+                    fx_groups &= ui.page == PG_FX && ui.sub == (sub + 3) % 4;
+                } else if (PGS[i] == PG_AMP || PGS[i] == PG_FILT || PGS[i] == PG_ARP ||
+                           PGS[i] == PG_SYN || PGS[i] == PG_GLO) {
+                    const int n = nsub(PGS[i]);
+                    m2k_encoder(E_ALGO, 1);
+                    page_cycles &= ui.page == PGS[i] && ui.sub == (sub + 1) % n &&
+                                   PAT(cur_pat)->machine[5] == m0 && ui.trk == 5;
+                    m2k_encoder(E_ALGO, -1);
+                    page_cycles &= ui.page == PGS[i] && ui.sub == sub && PAT(cur_pat)->machine[5] == m0;
+                } else {
+                    m2k_encoder(E_ALGO, 1);
+                    mach &= PAT(cur_pat)->machine[5] == M_ORDER[(m_place(m0) + 1) % M_COUNT] && ui.page == PGS[i] &&
+                            ui.sub == sub && ui.trk == 5;
+                    m2k_encoder(E_ALGO, -1);
+                    mach &= PAT(cur_pat)->machine[5] == m0;
+                }
             }
-            ui.page = PG_LFO; ui.sub = 0;
-            for (int i = 0; i < 2; i++) { m2k_button(B_LFO, 1); m2k_button(B_LFO, 0); }
-            int pages = ui.page == PG_LFO && ui.sub == 2;
-            CHECK(trk && mach && pages, "SELECT: the track on every page but LFO's; ALGORITHM: the machine on every page; a section's button its pages");
+            set_machine(M_WAV);
+            ui.page = PG_SYN; ui.sub = 3;
+            m2k_encoder(E_ALGO, 1);
+            page_cycles &= nsub(PG_SYN) == 4 && ui.sub == 0 && PAT(cur_pat)->machine[5] == M_WAV;
+            m2k_encoder(E_ALGO, -1);
+            page_cycles &= ui.sub == 3 && PAT(cur_pat)->machine[5] == M_WAV;
+            set_machine(original_machine);
+
+            ui.now = ui.boot_t0 + 7000;
+            ui.page = PG_AMP; ui.sub = 0; m2k_button(B_ENV, 1); m2k_button(B_ENV, 0);
+            button_pages &= ui.page == PG_AMP && ui.sub == 1;
+            ui.page = PG_FILT; ui.sub = 0; m2k_button(B_SEL, 1); m2k_button(B_SEL, 0);
+            button_pages &= ui.page == PG_FILT && ui.sub == 1;
+            ui.page = PG_ARP; ui.sub = 0; m2k_button(B_ARP, 1); m2k_button(B_ARP, 0);
+            button_pages &= ui.page == PG_ARP && ui.sub == 1;
+            ui.page = PG_SYN; ui.sub = 0; m2k_button(B_EDIT, 1); m2k_button(B_EDIT, 0);
+            button_pages &= ui.page == PG_SYN && ui.sub == 1;
+            ui.page = PG_GLO; ui.sub = 0; m2k_button(B_GLO, 1); m2k_button(B_GLO, 0);
+            button_pages &= ui.page == PG_GLO && ui.sub == 1;
+            ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 0;
+            int cycles = 1;
+            for (int i = 0; i < 3; i++) {
+                m2k_button(B_LFO, 1); m2k_button(B_LFO, 0);
+                cycles &= ui.page == PG_LFO && ui.sub == 0 && lfo_selected() == (i + 1) % 3;
+            }
+            CHECK(trk && mach && fx_groups && page_cycles && button_pages && cycles,
+                  "SELECT: the track on every page; ALGORITHM: subpages on SYN/AMP/FILT/ARP/GLO; buttons still cycle; LFO/FX controls");
         }
         /* the workflow (the 2026-11 review): a section's button goes back to the page left there; PRESETS is the sounds on
          * the sound's pages (OCT- gives the track's own back byte for byte, OCT+ keeps), the patterns on HOME and GLO, a held
          * step's condition still; a knob spun counts more, slowly and with no time between turns one, a small range never;
-         * LFO's first page has what makes it move; a first DEST starts with depth; GLO + LFO arms a link: the next knob
-         * turned, on any page and track, is where the LFO goes, a tempo's knob turning as it always does, and 10 s let it
-         * go; LFO's taps, however quick, only turn its pages */
+         * LFO's editor shows one LFO; its button cycles LFOs, ALGORITHM changes rows; a first DEST starts with depth;
+         * GLO + LFO arms a link: the next knob turned, on any page and track, is where the LFO goes, a tempo's knob
+         * turning as it always does, and 10 s let it go */
         {
             ux_init(77);
             m2k_pattern_t *p = PAT(cur_pat);
             int mem, pre, spd, main4, wake, link, other, late, sel;
-            ui.page = PG_LFO; ui.sub = 0;
+            ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 0;
             ux_tap(B_LFO); ux_ms(500);
             ux_tap(B_LFO); ux_ms(500);
-            int at = ui.sub;
+            int at = lfo_selected();
             ux_tap(B_ENV); ux_ms(500);
             ux_tap(B_LFO); ux_ms(500);
-            mem = at == 2 && ui.page == PG_LFO && ui.sub == at;
+            mem = at == 2 && ui.page == PG_LFO && ui.sub == 0 && lfo_selected() == at;
             ux_tap(B_LFO); ux_ms(500);
-            mem &= ui.sub == 3;
+            mem &= ui.sub == 0 && lfo_selected() == 0;
             static uint8_t own[P_COUNT];
             ui.page = PG_AMP; ui.sub = 0;
             const int pat0 = cur_pat, m0 = p->machine[0];
@@ -3598,11 +3685,16 @@ static int selftest(void)
             spd &= p->kit[0][kc] == v0 + 3;        /* (slowly: a click each) */
             for (int i = 0; i < 4; i++) { ux_now += 20; m2k_frame(ux_now); m2k_encoder(E_K3, 1); }
             spd &= p->kit[0][kc] >= v0 + 3 + 12;   /* (spun: four clicks, sixteen) */
-            ui.page = PG_LFO; ui.sub = 1;
+            ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 1; ui.lfo_row = 0;
             static const char *const MAIN[4] = {"DEST", "WAVE", "SPD", "DPTH"};
             main4 = 1;
             for (int k = 0; k < 4; k++) main4 &= knob_at(k) == P_LFO + 8 + (k == 0 ? L_DEST : k == 1 ? L_WAVE : k == 2 ? L_SPD : L_DPTH) &&
                                                   !strcmp(pinfo(0, knob_at(k))->s4, MAIN[k]);
+            m2k_encoder(E_ALGO, 1);
+            static const uint8_t REST[4] = {L_TRCK, L_TRIG, L_MULT, L_PHAS};
+            for (int k = 0; k < 4; k++) main4 &= knob_at(k) == P_LFO + 8 + REST[k];
+            m2k_encoder(E_ALGO, -1);
+            main4 &= ui.lfo_row == 0;
             p->kit[0][P_LFO + 8 + L_DEST] = 0; p->kit[0][P_LFO + 8 + L_DPTH] = 64;
             ux_ms(200);
             m2k_encoder(E_K1, 1);
@@ -3642,34 +3734,42 @@ static int selftest(void)
             late = ui.link != 0;
             ux_ms(10100);
             late &= !ui.link;
-            ui.page = PG_LFO; ui.sub = 0;
+            ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 1;
             m2k_button(B_LFO, 1); ux_ms(20); m2k_button(B_LFO, 0); ux_ms(20);
-            m2k_button(B_LFO, 1); ux_ms(20); m2k_button(B_LFO, 0); ux_ms(20);
-            late &= ui.sub == 2 && !ui.link;
-            /* SELECT on LFO's pages: LFO 1 2 3 round, the half in view kept, the track kept; an armed link follows it;
-             * on any other page the track (the owner's, 2026-11-08) */
-            ui.page = PG_LFO; ui.sub = 2; ui.trk = 1;
+            late &= ui.sub == 0 && ui.lfo_sel == 2 && !ui.link;
+            /* SELECT changes tracks; ALGORITHM switches rows; the LFO button cycles the edited LFO. */
+            ui.page = PG_LFO; ui.sub = 0; ui.trk = 1; ui.lfo_sel = 2; ui.lfo_row = 0;
+            sel = knob_at(0) == P_LFO + 16 + L_DEST;
             m2k_encoder(E_SELECT, 1);
-            sel = ui.sub == 0 && ui.trk == 1;
+            sel &= ui.lfo_row == 0 && ui.lfo_sel == 2 && ui.trk == 2 &&
+                   knob_at(0) == P_LFO + 16 + L_DEST;
+            m2k_encoder(E_ALGO, 1);
+            sel &= ui.lfo_row == 1 && ui.lfo_sel == 2 && ui.trk == 2 &&
+                   knob_at(0) == P_LFO + 16 + L_TRCK;
+            m2k_encoder(E_ALGO, -1);
+            sel &= ui.lfo_row == 0 && ui.lfo_sel == 2 && ui.trk == 2 &&
+                   knob_at(0) == P_LFO + 16 + L_DEST;
             m2k_encoder(E_SELECT, -1);
-            sel &= ui.sub == 2 && ui.trk == 1;
-            ui.sub = 4;
-            m2k_encoder(E_SELECT, 1);
-            sel &= ui.sub == 5 && ui.trk == 1 && knob_at(0) == P_LFO + 16 + L_TRCK;
-            ui.sub = 0;
+            sel &= ui.trk == 1 && ui.lfo_row == 0;
+            m2k_button(B_LFO, 1); m2k_button(B_LFO, 0);
+            sel &= ui.sub == 0 && ui.lfo_sel == 0 && ui.trk == 1;
+            ui.lfo_sel = 0;
+            ui.sub = 0; ui.lfo_row = 0;
             ux_ms(600);
             m2k_button(B_GLO, 1); ux_ms(20); m2k_button(B_LFO, 1); ux_ms(20); m2k_button(B_LFO, 0); m2k_button(B_GLO, 0); ux_ms(20);
             sel &= ui.link == 1;
             m2k_encoder(E_SELECT, 1);
-            sel &= ui.link == 2 && ui.sub == 1 && ui.link_trk == 1;
+            sel &= ui.link == 1 && ui.lfo_sel == 0 && ui.lfo_row == 0 && ui.link_trk == 1 && ui.trk == 2;
+            m2k_encoder(E_ALGO, 1);
+            sel &= ui.link == 1 && ui.lfo_row == 1 && ui.link_trk == 1 && ui.trk == 2;
             m2k_button(B_GLO, 1); ux_ms(20); m2k_button(B_LFO, 1); ux_ms(20); m2k_button(B_LFO, 0); m2k_button(B_GLO, 0); ux_ms(20);
             sel &= !ui.link;
             ui.page = PG_AMP; ui.sub = 0;
             m2k_encoder(E_SELECT, 1);
-            sel &= ui.trk == 2;
-            ui.trk = 0;
+            sel &= ui.trk == 3;
+            track_to(0);
             CHECK(mem && pre && spd && main4 && wake && link && other && late && sel,
-                  "the workflow: a section goes back to its page, PRESETS sounds or patterns by the page, a spun knob counts more, LFO's first page moves it, a link takes the next knob, SELECT the LFO on its pages");
+                  "the workflow: a section goes back to its page, PRESETS sounds or patterns by the page, a spun knob counts more, SELECT changes tracks on LFO, ALGORITHM switches rows, a link takes the next knob");
             if (!(mem && pre && spd && main4 && wake && link && other && late && sel))
                 printf("     mem %d pre %d spd %d main4 %d wake %d link %d other %d late %d sel %d\n", mem, pre, spd, main4, wake, link, other, late, sel);
         }
@@ -3868,6 +3968,75 @@ static int selftest(void)
         CHECK(kept_snd && !memcmp(pat[0].kit[2], fr.kit[2], P_COUNT) && !ui.grid,
               "EDIT held: SAVE keeps the sound in the first INIT slot, SEQ INITs it (its machine's INIT; no GRID)");
         }
+        /* HOME latched: two overlapping pattern keys replace the temporary repeating chain; one key still queues normally */
+        {
+            m2k_init(42);
+            ui.now = 1000; m2k_button(B_HOME, 1); ui.now = 1050; m2k_button(B_HOME, 0);
+            ui.now = 1200; m2k_button(B_HOME, 1); ui.now = 1250; m2k_button(B_HOME, 0);
+            int k0 = ux_white(0), k1 = ux_white(1), k2 = ux_white(2), k3 = ux_white(3), k4 = ux_white(4), k5 = ux_white(5);
+            int k8 = ux_white(8), k9 = ux_white(9), k10 = ux_white(10);
+            s_cpy(PAT(8)->name, "USED"); s_cpy(PAT(9)->name, "USED"); s_cpy(PAT(10)->name, "USED");
+            int unselected_dark = m2k_leds()[k8] == 0 && m2k_leds()[k9] == 0 && m2k_leds()[k10] == 0;
+            m2k_key(k0, 1);
+            m2k_key(k1, 1); m2k_key(k0, 0);
+            m2k_key(k0, 1); m2k_key(k0, 0);
+            m2k_key(k2, 1); m2k_key(k2, 0);
+            int waits_for_release = ui.latch == B_HOME + 1 && sq.chain_build && sq.chain_len == 4 &&
+                                    sq.chain[0] == 0 && sq.chain[1] == 1 && sq.chain[2] == 0 && sq.chain[3] == 2 &&
+                                    !sq.playing;
+            m2k_key(k1, 0);
+            int picks_cleared = !ui.pick[0] && !ui.pick[1];
+            int chain_marks_held = (ui.home_chain_pick[0] & 7) == 7 &&
+                                   m2k_leds()[k1] == 200 && m2k_leds()[k2] == 200 &&
+                                   m2k_leds()[k8] == 0 && m2k_leds()[k9] == 0 && m2k_leds()[k10] == 0;
+            int starts = sq.playing && sq.chain_on && !sq.chain_build && sq.queued == 0;
+            sq.step = seq_len(); step_wrap();
+            int order = cur_pat == 1;
+            sq.step = seq_len(); step_wrap();
+            order &= cur_pat == 0;
+            sq.step = seq_len(); step_wrap();
+            order &= cur_pat == 2;
+            sq.step = seq_len(); step_wrap();
+            order &= cur_pat == 0;
+            sq.step = seq_len(); step_wrap();
+            order &= cur_pat == 1;
+            m2k_key(k3, 1); m2k_key(k4, 1); m2k_key(k4, 0); m2k_key(k3, 0);
+            int replaced = sq.chain_on && sq.chain_len == 2 && sq.chain[0] == 3 && sq.chain[1] == 4;
+            sq.step = seq_len(); step_wrap();
+            replaced &= cur_pat == 3;
+            sq.step = seq_len(); step_wrap();
+            replaced &= cur_pat == 4;
+            m2k_key(k5, 1); m2k_key(k5, 0);
+            int single = !sq.chain_on && sq.queued == 5 && !sq.jump && !ui.pick[0];
+            int chain_marks_cleared = 1;
+            for (int i = 0; i < M2K_PATTERNS / 8; i++) chain_marks_cleared &= !ui.home_chain_pick[i];
+            single &= chain_marks_cleared;
+            m2k_key(k5, 1); m2k_key(k5, 0);
+            single &= !sq.chain_on && sq.jump && !ui.pick[0];
+            sq.step = seq_len(); step_wrap();
+            single &= cur_pat == 5 && !sq.jump;
+            if (!(waits_for_release && starts && order && single && replaced && unselected_dark && chain_marks_held))
+                printf("     chain waits %d start %d order %d single %d replaced %d; lights %d held %d clear %d; latch %d build %d len %u on %d cur %d queued %d\n",
+                       waits_for_release, starts, order, single, replaced, unselected_dark, chain_marks_held,
+                       chain_marks_cleared, ui.latch, sq.chain_build, sq.chain_len, sq.chain_on, cur_pat, sq.queued);
+            CHECK(waits_for_release && starts && order && single && replaced && picks_cleared &&
+                  chain_marks_held && unselected_dark,
+                  "HOME latched: chain keys and dots stay marked until replaced; unselected patterns stay dark");
+
+            m2k_init(43);
+            ui.now = 1000; m2k_button(B_HOME, 1); ui.now = 1050; m2k_button(B_HOME, 0);
+            ui.now = 1200; m2k_button(B_HOME, 1); ui.now = 1250; m2k_button(B_HOME, 0);
+            k0 = ux_white(0); k1 = ux_white(1);
+            m2k_key(k0, 1); m2k_key(k1, 1); m2k_key(k1, 0);
+            for (int i = 0; i < 40; i++) { m2k_key(k1, 1); m2k_key(k1, 0); }
+            int capped = sq.chain_len == 32 && sq.chain[31] == 1 && s_is(ui.toast2, "32 PATTERNS MAX");
+            m2k_key(k0, 0);
+            capped &= sq.chain_on && sq.chain_len == 32;
+            if (!capped)
+                printf("     cap len %u last %u on %d build %d toast %.23s\n", sq.chain_len, sq.chain[31],
+                       sq.chain_on, sq.chain_build, ui.toast2);
+            CHECK(capped, "HOME latched: a chain can repeat patterns and holds at the 32-pattern limit");
+        }
         /* SEQ: a tap is GRID; held, the white keys are tools on the track's steps (their locks with them), the knobs
          * LEN SWING ACCENT TEMPO, and letting go is not a tap */
         {
@@ -4035,7 +4204,9 @@ static int selftest(void)
         ui.now = 3400; m2k_button(B_GLO, 1); ui.now = 3440; m2k_button(B_GLO, 0);   /* GLO's page */
         pages &= ui.latch == B_FX + 1 && ui.grid && ui.page == PG_GLO && !perf_own();
         const uint8_t *L = m2k_leds();
-        int leds = L[wk[0]] >= 64 && L[M2K_KEYS + B_OCTU] != 24 && L[M2K_KEYS + B_OCTD] != 255;   /* (GRID's trig; OCT not the banks') */
+        int leds = L[wk[0]] >= 64 &&
+                   L[M2K_KEYS + B_OCTU] == (ui.oct[ui.trk] > 0 ? 255 : M2K_BTN_LED_DEFAULT) &&
+                   L[M2K_KEYS + B_OCTD] == (ui.oct[ui.trk] < 0 ? 255 : M2K_BTN_LED_DEFAULT);
         m2k_frame(ui.now);                                           /* (the splash from here: the header after it) */
         const uint32_t t0 = ui.now + 3000;
         uint8_t head[30 * 16];                                       /* the header with FX latched, and without */
@@ -4049,6 +4220,65 @@ static int selftest(void)
         m_cpy(head, m2k_frame(t0 + 1000), sizeof head);             /* (a second on: steady, no blink) */
         fr = m2k_frame(t0 + 1250);
         for (int i = 0; i < 30 * 16; i++) mark &= head[i] == fr[i];
+        ux_init(2468);
+        ui.page = PG_GLO;
+        ui.sub = 0;
+        m2k_battery(520);
+        uint8_t batt_low[30 * 16], batt_mid[30 * 16];
+        m_cpy(batt_low, m2k_frame(ux_now += 20), sizeof batt_low);
+        m2k_battery(557);
+        m_cpy(batt_mid, m2k_frame(ux_now += 20), sizeof batt_mid);
+        int batt_low_to_mid = 0, batt_mid_to_full = 0;
+        m2k_battery(593);
+        const uint8_t *batt_full = m2k_frame(ux_now += 20);
+        for (int i = 0; i < 30 * 16; i++) {
+            uint8_t d = (uint8_t)(batt_low[i] ^ batt_mid[i]);
+            while (d) { batt_low_to_mid += d & 1u; d >>= 1; }
+            d = (uint8_t)(batt_mid[i] ^ batt_full[i]);
+            while (d) { batt_mid_to_full += d & 1u; d >>= 1; }
+        }
+        ui.page = PG_HOME;
+        uint8_t home_battery[30 * 16];
+        m_cpy(home_battery, m2k_frame(ux_now += 20), sizeof home_battery);
+        m2k_battery(-1);
+        const uint8_t *home_no_battery = m2k_frame(ux_now += 20);
+        int home_battery_diff = 0;
+        for (int i = 0; i < 30 * 16; i++)
+            home_battery_diff += home_battery[i] != home_no_battery[i];
+        cls();
+        rect(90, 0, 40, 16, 1);
+        ui.battery = 3;
+        battery_icon(100, 3);
+        int battery_shape = px_get(fb, 100, 3) == 0 && px_get(fb, 115, 3) == 0 &&
+                            px_get(fb, 100, 12) == 0 && px_get(fb, 115, 12) == 0 &&
+                            px_get(fb, 100, 2) == 1 && px_get(fb, 115, 13) == 1 &&
+                            px_get(fb, 116, 6) == 0 && px_get(fb, 117, 6) == 0 &&
+                            px_get(fb, 104, 6) == 0 && px_get(fb, 106, 6) == 1;
+        CHECK(batt_low_to_mid == 16 && batt_mid_to_full == 8 && home_battery_diff == 0 && battery_shape,
+              "FM-1 battery indicator shows the 16x10 three-tag scale in GLO only");
+        ux_init(2467);
+        m2k_setting(S_VIEW, 127);
+        ux_tap(B_PLAY);
+        int view = sq.playing && m2k_home_static();
+        ux_tap(B_GLO);
+        view &= !m2k_home_static();
+        ux_tap(B_HOME);
+        view &= m2k_home_static();
+        ux_tap(B_PLAY);
+        view &= !sq.playing && !m2k_home_static();
+        m2k_setting(S_VIEW, 0);
+        ux_tap(B_PLAY);
+        view &= sq.playing && !m2k_home_static();
+        CHECK(view, "HOME VIEW: STAT pauses only HOME redraws during playback; DYN keeps updating");
+        ux_init(2469);
+        m2k_setting(S_VIEW, 127);
+        ux_tap(B_PLAY);
+        cpu.full = 1;
+        m2k_ui_tick(ui.now + 33);
+        CHECK(!cpu.full && ui.toast_t && m2k_home_static(),
+              "HOME VIEW: timed CPU notices still advance while redraws are paused");
+        ux_init(2468);
+        ui.page = PG_GLO;
         ui.now = 14000; m2k_button(B_FX, 1);                          /* held: its own view */
         int peek = perf_own() && knob_at(1) == BUS_K[1];
         ui.now = 14100; m2k_button(B_OCTU, 1); m2k_button(B_OCTU, 0);
@@ -4056,12 +4286,15 @@ static int selftest(void)
         L = m2k_leds();
         peek &= L[M2K_KEYS + B_OCTU] == 255;
         ui.now = 14700; m2k_button(B_FX, 0);
-        peek &= ui.latch == B_FX + 1 && !perf_own() && knob_at(1) != BUS_K[1];
+        peek &= !ui.latch && !perf_own() && knob_at(1) != BUS_K[1];
         /* effects latched: double-tapped, on after the key; colours stack; tapped again, off */
+        ui.now = 14800; m2k_button(B_FX, 1); ui.now = 14850; m2k_button(B_FX, 0);
+        ui.now = 14950; m2k_button(B_FX, 1); ui.now = 14990; m2k_button(B_FX, 0);
+        int fx_latched = ui.latch == B_FX + 1 && perf_layer();
         ui.pfb = 0;
         ui.now = 15000; m2k_key(bk[9], 1); ui.now = 15060; m2k_key(bk[9], 0);   /* DRIVE twice */
         ui.now = 15150; m2k_key(bk[9], 1); ui.now = 15210; m2k_key(bk[9], 0);
-        int lat = perf.on[PF_DRIV] && (ui.pf_lat >> PF_DRIV & 1);
+        int lat = fx_latched && perf.on[PF_DRIV] && (ui.pf_lat >> PF_DRIV & 1);
         ui.now = 15400; m2k_key(bk[7], 1); ui.now = 15450; m2k_key(bk[7], 0);   /* CRUSH twice */
         ui.now = 15500; m2k_key(bk[7], 1); ui.now = 15550; m2k_key(bk[7], 0);
         lat &= perf.on[PF_DRIV] && perf.on[PF_CRSH];
@@ -4156,7 +4389,8 @@ static int selftest(void)
         m2k_key(wk[1], 1); m2k_key(wk[1], 0);         /* white 2: T2 muted */
         int muted = (pat[cur_pat].mute >> 1) & 1;
         const uint8_t *L = m2k_leds();
-        int led_glo = L[wk[0]] >= 64 && L[wk[1]] < 64 && L[M2K_KEYS + B_GLO] == (((ui.now >> 8) & 1) ? 255 : 0);
+        int led_glo = L[wk[0]] >= 64 && L[wk[1]] < 64 &&
+                      L[M2K_KEYS + B_GLO] == (((ui.now >> 8) & 1) ? 255 : M2K_BTN_LED_DEFAULT);
         m2k_button(B_PLAY, 1); m2k_button(B_PLAY, 0); /* PLAY is PLAY meanwhile (the paste wants GLO held) */
         int stays = ui.latch == B_GLO + 1 && sq.playing;
         m2k_button(B_PLAY, 1); m2k_button(B_PLAY, 0);
@@ -4170,8 +4404,7 @@ static int selftest(void)
         m2k_key(wk[2], 1); m2k_key(wk[2], 0);         /* white 3: A03 */
         int picked = cur_pat == 2;
         L = m2k_leds();
-        int led_home = L[wk[2]] >= 64 || ((ui.now & 1023) >= 900);
-        led_home &= L[wk[0]] >= 64 && L[bk[0]] >= 64;
+        int led_home = L[wk[2]] >= 64 && L[wk[0]] == 0 && L[bk[0]] >= 64;
         m2k_button(B_SEL, 1); m2k_button(B_SEL, 0);   /* a page button: lets go, and is its page */
         int home_off = !ui.latch && ui.page == PG_FILT;
         ui.now = 10000; m2k_button(B_FX, 1); ui.now = 10050; m2k_button(B_FX, 0);
@@ -4197,7 +4430,7 @@ static int selftest(void)
               home_off && fx_l && pf && pf_off && fx_off && slow,
               "latch: SEQ, GLO, HOME, FX double-tapped stay held over the page left; again, HOME or a page lets go; slow taps page");
         CHECK(led_glo && led_home && led_pf && led_seq,
-              "LEDs: GLO the tracks heard, a latched button blinking; HOME the used patterns and banks; PERFORM the effect on; SEQ 1-8");
+              "LEDs: GLO the tracks heard, HOME the open and picked patterns, PERFORM effects, SEQ 1-8");
         /* a help card: OCT- held a second alone shows it and its release does nothing; held shorter, the octave; a key
          * meanwhile, no card */
         m2k_init(48);
@@ -4780,14 +5013,15 @@ static int selftest(void)
         CHECK(tp != ps && lock_find(0, tp, P_ATK) >= 0 && lock_find(0, ps, P_ATK) < 0,
               "REC: a knob on a 1/2x track locks the track's own step");
     }
-    /* SYN's pages follow the machine: ALGO off DIGI-WAV on its SND page, SELECT from it onto a track without BANK, a
-     * DIGI-WAV sound loaded on SND: the library stays in view, never a page past the last; one turn of SAVE into an
-     * INIT slot saves once (its next detent does not ask to replace what it just saved) */
+    /* SYN's pages follow the machine: ALGO cycles DIGI-WAV from SND to SYN and back, SELECT from SND onto a track
+     * without BANK keeps the library in view; a DIGI-WAV sound loaded on SND stays there; SAVE into INIT saves once */
     {
         ux_init(7);
         ui.trk = 0; set_machine(M_WAV); ui.page = PG_SYN; ui.sub = 3;
         m2k_encoder(E_ALGO, 1);
-        int algo = PAT(cur_pat)->machine[0] != M_WAV && ui.sub < nsub(PG_SYN) && snd_page();
+        int algo = PAT(cur_pat)->machine[0] == M_WAV && ui.sub == 0 && !snd_page();
+        m2k_encoder(E_ALGO, -1);
+        algo &= ui.sub == 3 && snd_page() && PAT(cur_pat)->machine[0] == M_WAV;
         PAT(cur_pat)->machine[1] = M_GSIN;
         set_machine(M_WAV); ui.page = PG_SYN; ui.sub = 3;
         m2k_encoder(E_SELECT, 1);
@@ -4798,7 +5032,7 @@ static int selftest(void)
         m2k_encoder(E_K3, 1); ux_ms(40); m2k_encoder(E_K3, 1);
         int once = init && snd[M2K_SOUNDS - 1].name[0] && ask.kind == ASK_NONE;
         ask.kind = ASK_NONE;
-        CHECK(algo && sel && once, "SYN: the SND page stays SND as the machine or the track changes; SAVE into INIT saves once a turn");
+        CHECK(algo && sel && once, "SYN: ALGORITHM cycles the pages and SND stays selected on track change; SAVE into INIT saves once");
     }
     /* GLO held two seconds alone (its map read) and let go: the page stays; EDIT held as a modifier (+ REC) flips no
      * page, tapped it is SYN; GRID: OCT+ stops at the pattern's last page; PADS: a black key picks the keys' track too;
@@ -6056,7 +6290,7 @@ static int selftest(void)
         m2k_encoder(E_SELECT, 1); sel &= ui.trk == 7;
         m2k_encoder(E_SELECT, 1); sel &= ui.trk == 0;
         m2k_encoder(E_SELECT, -1); sel &= ui.trk == 7;
-        ui.trk = 0; ui.page = PG_LFO; ui.sub = 3;
+        ui.trk = 0; ui.page = PG_LFO; ui.sub = 0; ui.lfo_sel = 0; ui.lfo_row = 1;
         int tk = -1;
         for (int k = 0; k < 4; k++) if (knob_at(k) == P_LFO + L_TRCK) tk = k;
         char o[16];
@@ -7827,13 +8061,131 @@ static int selftest(void)
         CHECK(up && down && nup > 64 && ndn > 64, "WOW: held, the tape glides in (its mix, then its depth); let go, back out and off");
     }
     {
-        /* GLO's six pages (1.5: GLITCH and VERB one, BUS): TIME BUS SET MIDI IN PLAY; BUS's knobs and PERFORM's (FX
-         * held) the bus's that stay, DCAY DAMP ADPC DRIV; no knob anywhere on TAPE, GLCH, SIZE or HISS */
-        static const char *const GN[7] = {"TIME", "BUS", "SET", "MIDI", "IN", "PLAY", "HELP"}, *const BK[4] = {"DCAY", "DAMP", "ADPC", "DRIV"};
-        m2k_init(80);
+        /* GLO's pages include the FM-1's ink/paper palette; BUS's knobs and PERFORM's (FX held) the bus's that stay,
+         * DCAY DAMP ADPC DRIV; no knob anywhere on TAPE, GLCH, SIZE or HISS */
+        static const char *const GN[10] = {"TIME", "MIX", "BUS", "SET", "NAME", "COLOR", "MIDI", "IN", "PLAY", "HELP"}, *const BK[4] = {"DCAY", "DAMP", "ADPC", "DRIV"};
+        ux_init(80);
+        m_set(PAT(cur_pat)->name, 0, 8);
+        s_cpy(PAT(cur_pat)->name, "INIT");
         char o[12];
-        int six = nsub(PG_GLO) == 7, bus4 = 1, perf4 = 1, none = 1;
-        for (int s = 0; s < 7; s++) { page_label(PG_GLO, s, o); six &= !strcmp(o, GN[s]); }
+        int pages = nsub(PG_GLO) == 10, mix4 = 1, bus4 = 1, perf4 = 1, none = 1, color = 1;
+        for (int s = 0; s < 10; s++) { page_label(PG_GLO, s, o); pages &= !strcmp(o, GN[s]); }
+        static const uint8_t MIX_K[4] = {P_LEVL, P_PAN, P_DSND, P_SPU};
+        for (int k = 0; k < 4; k++)
+            mix4 &= knob_param(PG_GLO, GS_MIX, k) == MIX_K[k];
+        {
+            const char *unit;
+            fmt(pinfo(0, P_DSND), 0, 0, o, &unit); mix4 &= !strcmp(o, "-64");
+            fmt(pinfo(0, P_DSND), 0, 127, o, &unit); mix4 &= !strcmp(o, "63");
+        }
+        {
+            uint8_t before[4], target[4];
+            for (int k = 0; k < 4; k++) {
+                before[k] = PAT(cur_pat)->kit[0][MIX_K[k]];
+                target[k] = PAT(cur_pat)->kit[2][MIX_K[k]];
+                PAT(cur_pat)->kit[2][MIX_K[k]] = trk[2].eff[MIX_K[k]] = 64;
+            }
+            ui.page = PG_GLO; ui.sub = GS_MIX; ui.trk = 2; ui.now = 1000;
+            for (int k = 0; k < 4; k++) { ui.kn_t[k] = 0; edit(k, 1); }
+            for (int k = 0; k < 4; k++)
+                mix4 &= PAT(cur_pat)->kit[2][MIX_K[k]] == 65 && trk[2].eff[MIX_K[k]] == 65 &&
+                         PAT(cur_pat)->kit[0][MIX_K[k]] == before[k];
+            for (int k = 0; k < 4; k++) PAT(cur_pat)->kit[2][MIX_K[k]] = trk[2].eff[MIX_K[k]] = target[k];
+            for (int k = 0; k < 4; k++) ui.kn_t[k] = 0;
+            ui.trk = 0;
+        }
+        int mix_icons = 1;
+        ui.page = PG_GLO; ui.sub = GS_MIX; ui.trk = 2; ui.trans_t = 0; ui.in_trans = 0; ui.glitch_t = 0;
+        m2k_frame(ux_now += 20);
+        for (int k = 0; k < 4; k++) {
+            const int x = 30 + k * 52;
+            for (int row = 0; row < UI_KT; row++) {
+                int ink = 0;
+                const int y = 21 + row * 34 - 5;
+                for (int j = row == 2 ? 0 : 5; j < (row == 2 ? 20 : 15); j++)
+                    for (int i = 0; i < 52; i++)
+                        ink += px_get(fb, x + i, y + j);
+                if (row == 2) mix_icons &= ink < 52 * 20;
+                else mix_icons &= ink == 0;
+            }
+        }
+        const int mix_icon_y = 21 + 2 * 34 - 5;
+        mix_icons &= !px_get(fb, 56, mix_icon_y) && !px_get(fb, 56, mix_icon_y + 19);
+        int name = 1;
+        for (int k = 0; k < 4; k++) name &= knob_param(PG_GLO, GS_NAME, k) == NONE;
+        ui.page = PG_GLO; ui.sub = GS_NAME; ui.name_pos = 0; ui.now = 1000;
+        m2k_encoder(E_K1, 100);
+        name &= ui.name_pos == 4;
+        m2k_encoder(E_K1, -100);
+        name &= ui.name_pos == 0;
+        m2k_encoder(E_K1, 1); m2k_encoder(E_K2, 1);
+        ui.now += 2; m2k_encoder(E_K1, 3); m2k_encoder(E_K2, 1); m2k_encoder(E_K2, 26);
+        m2k_encoder(E_K3, 1);
+        name &= !strcmp(PAT(cur_pat)->name, "IOIT0");
+        m2k_encoder(E_K3, -2);
+        name &= ui.name_pos == 2 && !strcmp(PAT(cur_pat)->name, "IOI") && PAT(cur_pat)->name[7] == 0;
+        m2k_encoder(E_K1, -2); m2k_encoder(E_K3, -1);
+        name &= ui.name_pos == 0 && !strcmp(PAT(cur_pat)->name, "IO");
+        m2k_encoder(E_K1, 7);
+        name &= ui.name_pos == 2;
+        undo_do(0);
+        name &= !strcmp(PAT(cur_pat)->name, "INIT");
+        undo_do(1);
+        name &= !strcmp(PAT(cur_pat)->name, "IO");
+        int color_map = knob_param(PG_GLO, GS_COLOR, 0) == SETTING(S_PALETTE) &&
+                        knob_param(PG_GLO, GS_COLOR, 1) == SETTING(S_BTN_LED) &&
+                        knob_param(PG_GLO, GS_COLOR, 2) == SETTING(S_SCREEN) &&
+                        knob_param(PG_GLO, GS_COLOR, 3) == NONE;
+        int set_map = M2K_PROJECTS < 2
+            ? knob_param(PG_GLO, GS_SET, 0) == SETTING(22) &&
+              knob_param(PG_GLO, GS_SET, 1) == SETTING(23) &&
+              knob_param(PG_GLO, GS_SET, 2) == SETTING(S_MOTN) &&
+              knob_param(PG_GLO, GS_SET, 3) == NONE
+            : knob_param(PG_GLO, GS_SET, 0) == SETTING(16) &&
+              knob_param(PG_GLO, GS_SET, 1) == SETTING(17) &&
+              knob_param(PG_GLO, GS_SET, 2) == SETTING(22) &&
+              knob_param(PG_GLO, GS_SET, 3) == NONE;
+        color &= set_map;
+        color &= color_map;
+        static const char *const PN[4] = {"BLUE", "ORAN", "WHIT", "YELO"};
+        int color_fmt = 1;
+        for (int i = 0; i < 4; i++) {
+            const pi_t *pi = pinfo(0, SETTING(S_PALETTE));
+            const char *unit;
+            fmt(pi, 0, enc(i, 4), o, &unit);
+            color_fmt &= !strcmp(o, PN[i]);
+        }
+        color &= color_fmt;
+        ui.page = PG_GLO; ui.sub = GS_COLOR;
+        edit(0, 1); edit(0, 1);
+        int color_turn = choice_of(K_PALETTE, m2k_setting_get(S_PALETTE)) == 2;
+        color &= color_turn;
+        int screen_before = store_.set[S_SCREEN];
+        edit(2, 1);
+        int screen_turn = store_.set[S_SCREEN] != screen_before;
+        color &= screen_turn;
+        int led_default = m2k_setting_get(S_BTN_LED) == M2K_BTN_LED_DEFAULT &&
+                          !strcmp(pinfo(0, SETTING(S_BTN_LED))->s4, "GLOW") &&
+                          kind_max(pinfo(0, SETTING(S_BTN_LED))->kind) == 255;
+        edit(1, 1);
+        int led_turn = m2k_setting_get(S_BTN_LED) == M2K_BTN_LED_DEFAULT + 1;
+        m2k_setting(S_BTN_LED, 0);
+        int led_off = m2k_leds()[M2K_KEYS + B_SAVE] == 0;
+        m2k_setting(S_BTN_LED, 255);
+        int saved = m2k_store_pack();
+        m2k_init(82);
+        int led_full = saved > 0 && m2k_store_unpack(saved) && m2k_setting_get(S_BTN_LED) == 255;
+        store_buf[10 + S_BTN_LED] = 0;
+        store_buf[10 + S_BTN_LED_INIT] = 0;
+        m2k_init(83);
+        int led_old = m2k_store_unpack(saved) && m2k_setting_get(S_BTN_LED) == M2K_BTN_LED_DEFAULT;
+        m2k_setting(S_BTN_LED, 0);
+        saved = m2k_store_pack();
+        m2k_init(84);
+        int led_zero = saved > 0 && m2k_store_unpack(saved) && m2k_setting_get(S_BTN_LED) == 0;
+        int led = led_default && led_turn && led_off && led_full && led_old && led_zero;
+        printf("     GLO button glow: default %d, KNOB 2 %d, off %d, 255 reload %d, old default %d, off reload %d\n",
+               led_default, led_turn, led_off, led_full, led_old, led_zero);
         for (int k = 0; k < 4; k++) bus4 &= !strcmp(pinfo(0, knob_param(PG_GLO, GS_BUS, k))->s4, BK[k]);
         ui.page = PG_HOME;
         m2k_button(B_FX, 1);
@@ -7845,8 +8197,13 @@ static int selftest(void)
                     int c = knob_param(pg, s, k);
                     none &= c != GL(G_TAPE) && c != GL(G_GLCH) && c != GL(G_GSIZ) && c != GL(G_HISS);
                 }
-        CHECK(six && bus4 && perf4 && none,
-              "GLO: seven pages, TIME BUS SET MIDI IN PLAY HELP; BUS's knobs and PERFORM's DCAY DAMP ADPC DRIV; none on TAPE GLCH SIZE HISS");
+        printf("     GLO checks: pages %d mix %d name %d palette %d (%d %d %d %d) set %d glow %d bus %d PERFORM %d none %d\n",
+               pages, mix4, name, color, color_map, color_fmt, color_turn, screen_turn, set_map, led, bus4, perf4, none);
+        CHECK(pages && mix4 && name && color && bus4 && perf4 && none,
+              "GLO: ten pages including MIX, NAME and COLOR; MIX edits the selected track's LEVL PAN DSND VERB; NAME edits the open pattern and undoes; BUS and PERFORM's DCAY DAMP ADPC DRIV; none on TAPE GLCH SIZE HISS");
+        CHECK(mix_icons, "GLO > MIX: full-height icons only on the selected row, starting five pixels above it");
+        CHECK(led, "GLO > COLOR: KNOB 2 GLOW changes idle button brightness from 0 to 255, keeps it in stores, old stores default to 64");
+        CHECK(color_map && set_map && screen_turn, "GLO > COLOR: KNOB 3 SCRN switches light/dark; GLO > SET uses its first three knobs without SCRN");
     }
     {
         /* PERFORM's banks: FX held, OCT+ shows bank B on the black keys and OCT- A (the OCT LEDs say which); a press
@@ -7865,7 +8222,8 @@ static int selftest(void)
         int a_on = perf.on[PF_R8] && bus.g_pk == PF_R8 + 1;
         m2k_button(B_OCTU, 1); m2k_button(B_OCTU, 0);
         const uint8_t *L = m2k_leds();
-        int to_b = ui.pfb == 1 && L[M2K_KEYS + B_OCTU] >= 64 && L[M2K_KEYS + B_OCTD] < 64;
+        int to_b = ui.pfb == 1 && L[M2K_KEYS + B_OCTU] >= 64 &&
+                   L[M2K_KEYS + B_OCTD] == M2K_BTN_LED_DEFAULT;
         for (int f = 0; f < 4410; f += 128) m2k_render(pb, 128);
         int kept = perf.on[PF_R8] && bus.g_on && bus.g_pk == PF_R8 + 1;
         m2k_key(bk[5], 1);                            /* bank B's LPF with it */
@@ -8006,12 +8364,14 @@ static int selftest(void)
                    L[bk[0]] == 255 && L[bk[1]] == 255 && L[bk[5]] == 0;
         ui.now = 1500; m2k_button(B_OCTD, 1); m2k_button(B_OCTD, 0);   /* to B */
         L = m2k_leds();
-        int to_b = ui.pfb == 1 && L[M2K_KEYS + B_OCTD] == 24 && L[M2K_KEYS + B_OCTU] == 255 && L[bk[0]] == 90;
+        int to_b = ui.pfb == 1 && L[M2K_KEYS + B_OCTD] == M2K_BTN_LED_DEFAULT &&
+                   L[M2K_KEYS + B_OCTU] == 255 && L[bk[0]] == 90;
         ui.now = 1600; m2k_key(bk[0], 0);                 /* SKIP's key let go under B: SKIP off, FREEZE never on */
         int rel = !perf.on[PF_SKIP] && !perf.on[PF_FRZ] && perf.on[PF_CONS];
         ui.now = 1700; m2k_button(B_OCTD, 1); m2k_button(B_OCTD, 0);   /* to A */
         L = m2k_leds();
-        int to_a = ui.pfb == 0 && L[M2K_KEYS + B_OCTD] == 255 && L[M2K_KEYS + B_OCTU] == 24 && ui.oct[ui.trk] == oct;
+        int to_a = ui.pfb == 0 && L[M2K_KEYS + B_OCTD] == 255 &&
+                   L[M2K_KEYS + B_OCTU] == M2K_BTN_LED_DEFAULT && ui.oct[ui.trk] == oct;
         ui.now = 1800; m2k_key(bk[1], 0);                 /* CONSOLE's key let go under A */
         rel &= !perf.on[PF_CONS] && !perf.on[PF_R8];
         /* DUCK latched on C, seen under A */
@@ -8288,44 +8648,56 @@ static int selftest(void)
         }
         CHECK(ok && !memcmp(o[0], o[1], sizeof o[0]), "unsigned past 2^23: the EXP LFO, the delay's, SWAV-ENS's and the tape's positions");
     }
-    /* the splash: 2.1 s from the first frame, then the wipe into HOME; a key, a button or a knob ends it at once and
-     * is the splash's alone (its release too): no note, no page, the sequencer untouched; after it a press is a press */
+    /* Two static splash screens precede the wipe; only a button skips them, and that press and release are swallowed.
+     * Keys and non-master encoders are ignored until the intro ends. */
     {
         int kw = 0;
         for (int k = 0; k < M2K_KEYS; k++) if (ui.kw[k] == 2) kw = k;
         (m2k_init)(60);
-        int run = 1;
-        for (uint32_t ms = 0; ms < SPLASH_MS; ms += 40) { m2k_frame(ms); run &= splash_on(); }
-        m2k_frame(SPLASH_MS + 20);
+        uint8_t first[M2K_FB_BYTES], second[M2K_FB_BYTES];
+        int run = 1, images = 1;
+        m_cpy(first, m2k_frame(0), sizeof first);
+        for (uint32_t ms = 40; ms < SPLASH_FIRST_MS; ms += 40) {
+            images &= !memcmp(first, m2k_frame(ms), sizeof first);
+            run &= splash_on();
+        }
+        images &= !memcmp(first, m2k_frame(SPLASH_FIRST_MS - 1), sizeof first);
+        m_cpy(second, m2k_frame(SPLASH_FIRST_MS), sizeof second);
+        images &= memcmp(first, second, sizeof first) != 0;
+        for (uint32_t ms = SPLASH_FIRST_MS + 40; ms < SPLASH_TOTAL_MS; ms += 40) {
+            images &= !memcmp(second, m2k_frame(ms), sizeof second);
+            run &= splash_on();
+        }
+        images &= !memcmp(second, m2k_frame(SPLASH_TOTAL_MS - 1), sizeof second);
+        m2k_frame(SPLASH_TOTAL_MS + 20);
         int wiped = !splash_on() && ui.in_trans && ui.trans_wipe;
-        m2k_frame(SPLASH_MS + WIPE_MS + 40);
+        m2k_frame(SPLASH_TOTAL_MS + WIPE_MS + 40);
         int home = !ui.in_trans && ui.page == PG_HOME;
         (m2k_init)(61);
         m2k_frame(500);
         int page = ui.page;
         m2k_key(kw, 1);
-        int skip = !splash_on() && sq.nheld[sq.ktrk] == 0;
+        int key_ignored = splash_on() && sq.nheld[sq.ktrk] == 0;
         m2k_frame(520);
         m2k_key(kw, 0);
-        m2k_button(B_PLAY, 1); m2k_button(B_PLAY, 0);                  /* (in the wipe: a press is a press) */
+        int lv = PAT(cur_pat)->kit[ui.trk][P_LEVL];
+        m2k_encoder(E_K1, 3);
+        int encoder_ignored = splash_on() && PAT(cur_pat)->kit[ui.trk][P_LEVL] == lv;
+        m2k_button(B_ENV, 1);
+        int skip = !splash_on();
+        m2k_frame(540);
+        m2k_button(B_ENV, 0);
+        int envp = ui.page == page && ui.page == PG_HOME;
+        m2k_frame(980);
+        m2k_button(B_PLAY, 1); m2k_button(B_PLAY, 0);
         int plays = sq.playing;
         seq_play(0);
-        (m2k_init)(62);
-        m2k_frame(500);
-        m2k_button(B_ENV, 1); m2k_frame(540); m2k_button(B_ENV, 0);       /* the page's button: skipped, not the page */
-        m2k_frame(580);
-        int envp = ui.page == PG_HOME && !splash_on();
-        (m2k_init)(62);
-        m2k_frame(500);
-        int lv = PAT(cur_pat)->kit[ui.trk][P_LEVL];
-        m2k_encoder(E_K1, 3);                                            /* a knob: skipped, the level kept */
-        int still = ui.page == page && !sq.playing && PAT(cur_pat)->kit[ui.trk][P_LEVL] == lv && !splash_on();
-        for (uint32_t ms = 560; ms < 1400; ms += 40) m2k_frame(ms);
+        m2k_frame(1000);
         m2k_key(kw, 1);
         int note = sq.nheld[sq.ktrk] == 1;
         m2k_key(kw, 0);
-        CHECK(run && wiped && home && skip && plays && envp && still && note,
-              "splash: 2.1 s at power-on, then the wipe into HOME; a key, a button, a knob skips it, swallowed with its release");
+        CHECK(run && images && wiped && home && key_ignored && encoder_ignored && skip && envp && plays && note,
+              "splash: MONOMA 26 and MONO2K wordmark for 3 s each, then wipe; button press/release swallowed");
     }
     /* the text audit: a text across a rule and past its cell is found, one inside its cell clear of the rules is not */
     {
@@ -8593,7 +8965,7 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[2], "--splash")) {          /* every splash frame, 25 a second, then HOME: tools/splash.py */
         m2k_init(2000);
         int n = 0;
-        for (uint32_t ms = 0; ms <= SPLASH_MS + WIPE_MS + 120; ms += 40, n++) {
+        for (uint32_t ms = 0; ms <= SPLASH_TOTAL_MS + WIPE_MS + 120; ms += 40, n++) {
             snprintf(path, sizeof path, "%s/splash_%03d.pbm", out, n);
             pbm_write(path, m2k_frame(ms));
         }
@@ -8631,24 +9003,24 @@ int main(int argc, char **argv)
     }
     /* 2: the tour, with screenshots; then the manual's scenes */
     m2k_init(2000);
-    run_events(TOUR, out);
+    run_events(TOUR, out, 0);
     manual_scene();
-    run_events(MANUAL, out);
+    run_events(MANUAL, out, 1);
     m2k_init(2000);
     select_pattern(4);
-    run_events(GRIDS_TOUR, out);
+    run_events(GRIDS_TOUR, out, 1);
     lengths_scene();
-    run_events(LENGTHS_TOUR, out);
+    run_events(LENGTHS_TOUR, out, 1);
     home2_scene();
-    run_events(HOME2_TOUR, out);
+    run_events(HOME2_TOUR, out, 1);
     m2k_init(2003);
-    run_events(WORK_TOUR, out);
+    run_events(WORK_TOUR, out, 1);
     adsr_scene();
-    run_events(ADSR_TOUR, out);
+    run_events(ADSR_TOUR, out, 1);
     poly_scene();
-    run_events(POLY_TOUR, out);
+    run_events(POLY_TOUR, out, 1);
     m2k_init(2006);
-    run_events(PERF_TOUR, out);
+    run_events(PERF_TOUR, out, 1);
     printf("tour done%s\n", ta_found ? ": TEXT TOUCHES OR IS CUT (above)" : ", every text clear");
     return ta_found != 0;
 }
