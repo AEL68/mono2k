@@ -4,9 +4,10 @@
  *   18..121  the focus: the last knob's value in big type (left, 104), the page's live picture (right, 136)
  *   124..146 the current track's 16 steps, the four pages under them
  *   148..239 the four knobs: label, value, a slab
- * Controls: page buttons (EDIT SYN, ENV AMP, SEL FILT, FX FX/DEL/DSTR, LFO 1-3, ARP, GLO, HOME), SEQ toggles the
+ * Controls: page buttons (EDIT SYN, ENV AMP, SEL FILT, FX stays in one editor, LFO cycles its editor, ARP, GLO, HOME), SEQ toggles the
  * keys between playing and the 16 steps (hold a step and turn a knob: a lock), SELECT the track, ALGORITHM the
- * machine, PRESETS the sounds (on HOME and GLO the pattern), KNOB 1-4 the page's values, MASTER the volume. */
+ * machine (subpages on SYN, AMP, FILT, ARP and GLO; the parameter row on LFO; the set on FX), PRESETS the sounds (on
+ * HOME and GLO the pattern), KNOB 1-4 the page's values, MASTER the volume. */
 
 /* ------------------------------------------------------------------------------------------- parameters */
 
@@ -20,7 +21,7 @@ enum {
     K_LSPD, K_LDPT,                                                        /* the LFOs' speed and depth */
     K_DCAY, K_DAMP,                                                        /* the reverb's */
     K_PCT, K_GRES, K_LANE,                                                 /* GRIDS' */
-    K_MUTQ, K_MOTN, K_REST,                                                /* GLO > PLAY's, the screen's motion */
+    K_MUTQ, K_MUTM, K_MOTN, K_REST, K_PALETTE, K_LED, K_VIEW,                /* GLO > PLAY's, screen palette and button glow */
     K_TLEN,                                                                /* a track's own length (SEQ held) */
     K_PROB,                                                                /* its chance (HOME 2: 16 steps, 100 % first) */
     K_SUS, K_FSUS, K_FREL,                                                 /* the ADSR's: the levels, the filter's release */
@@ -79,8 +80,8 @@ static const pi_t PI_GLOB[G_COUNT] = {
 #endif
 };
 
-static const pi_t PI_SET[19] = {
-    {"SCRN", "SCREEN", K_SCRN},
+static const pi_t PI_SET[23] = {
+    {"SCRN", "SCREEN", K_SCRN},       /* GLO > COLOR, KNOB 3 */
     {"PROJ", "PROJECT", K_PROJ},
     {"LOAD", "LOAD PROJECT", K_LOAD},
     {"CHAN", "MIDI CHANNEL", K_MCH},   /* GLO > MIDI */
@@ -99,6 +100,10 @@ static const pi_t PI_SET[19] = {
     {"MOTN", "MOTION", K_MOTN},        /* GLO > SET on the FM-1, PLAY with projects */
     {"PAGE", "HELP PAGE", K_NUM},      /* GLO > HELP */
     {"REST", "REST FIRST", K_REST},    /* GLO > PLAY: the FM-1's CPU guard, the track that rests when one must */
+    {"PALT", "INK AND PAPER", K_PALETTE},
+    {"GLOW", "BUTTON GLOW", K_LED},
+    {"MUTE", "MUTE MODE", K_MUTM},
+    {"VIEW", "HOME VIEW", K_VIEW},
 };
 
 typedef struct {
@@ -212,6 +217,7 @@ static const pi_t *pinfo(int t, int id)
 {
     if (id == 0xFF) return &PI_NONE;
     if (id >= 0xC0) { int s = id & 0x3F; return &PI_SET[s == 16 ? 1 : s == 17 ? 2 : s >= 18 && s <= 23 ? 7 + s - 18 : s >= S_MCH && s <= S_NOTO ? 3 + s - S_MCH
+                                            : s == S_PALETTE ? 19 : s == S_BTN_LED ? 20 : s == S_MUTM ? 21 : s == S_VIEW ? 22
                                             : s == S_NTIN ? 13 : s == S_THRU ? 14 : s == S_MUTQ ? 15 : s == S_MOTN ? 16 : s == 24 ? 17 : s == S_REST ? 18 : 0]; }
     if (id >= 0x80) return &PI_GLOB[id & 0x7F];
     if (id < 8) return &MI[PAT(cur_pat)->machine[t]].syn[id];
@@ -236,10 +242,11 @@ static int kind_choices(int k)
     case K_RATIO: case K_WAVE: return 32;
     case K_FR24: return 24;
     case K_SIDW: return 5;
-    case K_ONOFF: case K_MSRC: case K_THRU: case K_GRES: case K_MUTQ: case K_MOTN: return 2;
+    case K_ONOFF: case K_MSRC: case K_THRU: case K_GRES: case K_MUTQ: case K_MUTM: case K_MOTN: case K_VIEW: return 2;
     case K_REST: return M2K_TRACKS6 + 2;   /* AUTO, T1..T6, NONE */
     case K_SIDM: case K_ALGO: case K_ASPD: case K_ARNG: case K_SYIN: case K_NTIN: case K_LANE: return 4;
     case K_SCRN: return 2;
+    case K_PALETTE: return 4;
     case K_MCH: return 16;
     case K_SSEL: return M2K_SOUNDS;
     case K_SCAT: return CAT_COUNT;
@@ -263,7 +270,7 @@ static int kind_choices(int k)
     }
 }
 
-static int kind_max(int k) { return k == K_BPM ? 255 : k == K_LEN || k == K_TLEN ? 64 : k == K_DEST ? P_COUNT : k == K_PROB ? 15 :
+static int kind_max(int k) { return k == K_BPM || k == K_LED ? 255 : k == K_LEN || k == K_TLEN ? 64 : k == K_DEST ? P_COUNT : k == K_PROB ? 15 :
                                     k == K_PVOI ? M2K_TRACKS : 127; }
 static int kind_min(int k) { return k == K_LEN ? 1 : k == K_PVOI ? 2 : 0; }
 
@@ -524,6 +531,13 @@ static void fmt(const pi_t *pi, int t, int v, char *out, const char **unit)
         break;
     }
     case K_SCRN: s_cpy(out, c ? "DARK" : "LIGHT"); *unit = "DISPLAY"; break;
+    case K_PALETTE: {
+        static const char *const N[4] = {"BLUE", "ORAN", "WHIT", "YELO"};
+        s_cpy(out, N[c]);
+        *unit = "COLOR";
+        break;
+    }
+    case K_LED: s_int(out, v); *unit = "LEVEL"; break;
     case K_MCH: { char *e = s_cpy(out, "CH"); s_int(e, c + 1); *unit = "T1; T2 NEXT"; break; }
     case K_SYIN: case K_NTIN: {        /* (BOTH: "USB+TRS" is wider than a knob) */
         static const char *const N[4] = {"OFF", "USB", "TRS", "BOTH"};
@@ -539,6 +553,8 @@ static void fmt(const pi_t *pi, int t, int v, char *out, const char **unit)
     case K_LANE: { static const char *const N[4] = {"OFF", "BD", "SD", "HH"}, *const U[4] = {"", "KICK", "SNARE", "HATS"};
                    s_cpy(out, N[c]); *unit = U[c]; break; }
     case K_MUTQ: s_cpy(out, c ? "NOW" : "BAR"); *unit = c ? "AT ONCE" : "NEXT BAR"; break;
+    case K_MUTM: s_cpy(out, c ? "GLO" : "PAT"); *unit = c ? "SHARED" : "PATTERN"; break;
+    case K_VIEW: s_cpy(out, c ? "STAT" : "DYN"); break;
 #ifdef M2K_SPU
     case K_RVTY: {                     /* the reverb: MONO2K's FDN, or one of the chip's nine (its name in full under) */
         static const char *const N[SRV_N + 1] = {"FDN", "ROOM", "STD S", "STD M", "STD L", "HALL", "HALF", "SPACE",
@@ -572,11 +588,13 @@ static void fmt(const pi_t *pi, int t, int v, char *out, const char **unit)
 /* -------------------------------------------------------------------------------------------- the pages */
 
 enum { PG_HOME, PG_SYN, PG_AMP, PG_FILT, PG_FX, PG_LFO, PG_ARP, PG_GLO, PG_COUNT };
-enum { GS_TIME, GS_BUS, GS_SET, GS_MIDI, GS_IN, GS_PLAY, GS_HELP, GS_COUNT };   /* GLO's (1.5: GLITCH and VERB one page, BUS) */
-static const uint8_t NSUB[PG_COUNT] = {2, 3, 3, 3, 4, 6, 3, GS_COUNT};   /* HOME: the pattern's, the track's sequencing; SYN:
+enum { GS_TIME, GS_MIX, GS_BUS, GS_SET, GS_NAME, GS_COLOR, GS_MIDI, GS_IN, GS_PLAY, GS_HELP, GS_COUNT };   /* GLO's */
+static const uint8_t NSUB[PG_COUNT] = {2, 3, 3, 3, 4, 1, 3, GS_COUNT};   /* HOME: the pattern's, the track's sequencing; SYN:
                                                                              * its two, then SND (BANK before it); AMP and
                                                                              * FILT three (AMP_K, FILT_K); ARP, GRIDS */
 static int nsub(int page);                     /* SYN has a third page, the bank, where the machine plays waves */
+static int lfo_selected(void);
+static int lfo_row(void);
 #define SETTING(i) (0xC0 | (i))
 #define GL(g) (0x80 | (g))
 #define NONE 0xFF
@@ -584,11 +602,18 @@ static int nsub(int page);                     /* SYN has a third page, the bank
 static int view_trk(void);                     /* the track in view (LANE is its own) */
 /* the bus's four, GLO > BUS's and PERFORM's knobs: the reverb, the crunch, the drive (the owner's "the important") */
 static const uint8_t BUS_K[4] = {GL(G_VERB), GL(G_DAMP), GL(G_ADPC), GL(G_DRIV)};
+static const uint8_t MIX_K[4] = {P_LEVL, P_PAN, P_DSND, P_SPU};
 
 /* AMP's and FILT's pages (the owner's, format 22: regular ADSRs): AMP 1 the envelope, AMP 2 the chain, AMP 3 HOLD and
  * three free; FILT 1 the band, FILT 2 its envelope, FILT 3 how far it takes the band, two free */
 static const uint8_t AMP_K[3][4] = {{P_ATK, P_DEC, P_SUS, P_REL}, {P_DIST, P_VOL, P_PAN, P_PORT}, {P_HOLD, NONE, NONE, NONE}};
 static const uint8_t FILT_K[3][4] = {{P_BASE, P_WDTH, P_HPQ, P_LPQ}, {P_FATK, P_FDEC, P_FSUS, P_FREL}, {P_BOF, P_WOF, NONE, NONE}};
+
+static int lfo_param(int lfo, int row, int k)
+{
+    static const uint8_t m[2][4] = {{L_DEST, L_WAVE, L_SPD, L_DPTH}, {L_TRCK, L_TRIG, L_MULT, L_PHAS}};
+    return P_LFO + (lfo % 3) * 8 + m[row & 1][k & 3];
+}
 
 static int knob_param(int page, int sub, int k)
 {
@@ -600,17 +625,17 @@ static int knob_param(int page, int sub, int k)
     case PG_AMP: return AMP_K[sub % 3][k & 3];
     case PG_FILT: return FILT_K[sub % 3][k & 3];
     case PG_FX: return sub < 3 ? P_EQF + sub * 4 + k : P_MODT + k;
-    case PG_LFO: {                                  /* the three LFOs' pages, then the three's rest: what makes it move comes first */
-        static const uint8_t m[2][4] = {{L_DEST, L_WAVE, L_SPD, L_DPTH}, {L_TRCK, L_TRIG, L_MULT, L_PHAS}};
-        return P_LFO + (sub % 3) * 8 + m[sub >= 3][k]; }
+    case PG_LFO: return lfo_param(lfo_selected(), lfo_row(), k);
     case PG_ARP:                    /* (on POLY: KNOB 2 its voices, RNG none) */
         if (sub == 0 && pv.nv[view_trk()] > 1 && (k == 1 || k == 2)) return k == 1 ? GL(G_POLY1 + view_trk()) : NONE;
         return sub == 0 ? P_AMOD + k : sub == 1 ? GL(G_GRX + k) : k < 3 ? GL(G_GRBD + k) : GL(G_LANE1 + view_trk());
-    case PG_GLO: return sub == GS_HELP ? (k == 0 ? SETTING(24) : NONE) : sub == GS_PLAY ? (k == 0 ? SETTING(S_MUTQ) : k == 1 ? SETTING(S_REST) : k == 2 && M2K_PROJECTS > 1 ? SETTING(S_MOTN) : NONE)
+    case PG_GLO: return sub == GS_NAME ? NONE
+                         : sub == GS_COLOR ? (k == 0 ? SETTING(S_PALETTE) : k == 1 ? SETTING(S_BTN_LED) : k == 2 ? SETTING(S_SCREEN) : NONE)
+                         : sub == GS_HELP ? (k == 0 ? SETTING(24) : NONE) : sub == GS_PLAY ? (k == 0 ? SETTING(S_MUTQ) : k == 1 ? SETTING(S_REST) : k == 2 ? SETTING(S_MUTM) : k == 3 ? SETTING(M2K_PROJECTS > 1 ? S_MOTN : S_VIEW) : NONE)
                         : sub == GS_IN ? (k == 0 ? SETTING(S_NTIN) : k == 1 ? SETTING(S_THRU) : NONE)
-                        : sub == GS_TIME ? GL(G_TMPO + k) : sub == GS_BUS ? BUS_K[k] : sub == GS_MIDI ? SETTING(S_MCH + k)
-                        : k == 0 ? SETTING(S_SCREEN) : M2K_PROJECTS < 2 ? (k == 1 ? SETTING(22) : k == 2 ? SETTING(23) : SETTING(S_MOTN))
-                        : k == 1 ? SETTING(16) : k == 2 ? SETTING(17) : k == 3 ? SETTING(22) : NONE;   /* SET: PROJ, LOAD with projects */
+                        : sub == GS_TIME ? GL(G_TMPO + k) : sub == GS_MIX ? MIX_K[k] : sub == GS_BUS ? BUS_K[k] : sub == GS_MIDI ? SETTING(S_MCH + k)
+                        : M2K_PROJECTS < 2 ? (k == 0 ? SETTING(22) : k == 1 ? SETTING(23) : k == 2 ? SETTING(S_MOTN) : NONE)
+                        : k == 0 ? SETTING(16) : k == 1 ? SETTING(17) : k == 2 ? SETTING(22) : NONE;   /* SET: PROJ, LOAD with projects */
     default: return NONE;
     }
 }
@@ -620,8 +645,8 @@ static void page_label(int page, int sub, char *o)
     static const char *const N[PG_COUNT] = {"HOME", "SYN", "AMP", "FILT", "FX", "LFO", "ARP", "GLO"};
     switch (page) {
     case PG_FX: s_cpy(o, sub == 0 ? "FX" : sub == 1 ? "DELAY" : sub == 2 ? "DSTR" : "MOD"); break;
-    case PG_LFO: { char *e = s_cpy(o, "LFO"); e = s_int(e, sub % 3 + 1); if (sub >= 3) s_cpy(e, "+"); break; }
-    case PG_GLO: { static const char *const GN[GS_COUNT] = {"TIME", "BUS", "SET", "MIDI", "IN", "PLAY", "HELP"};
+    case PG_LFO: { char *e = s_cpy(o, "LFO"); s_int(e, lfo_selected() + 1); break; }
+    case PG_GLO: { static const char *const GN[GS_COUNT] = {"TIME", "MIX", "BUS", "SET", "NAME", "COLOR", "MIDI", "IN", "PLAY", "HELP"};
                    s_cpy(o, GN[sub < GS_COUNT ? sub : 0]); break; }
     case PG_ARP: s_cpy(o, sub == 0 ? "ARP" : sub == 1 ? "GRIDS" : "LANES"); break;
     case PG_SYN: s_cpy(o, sub >= 2 && sub == nsub(PG_SYN) - 1 ? "SND" : sub == 2 ? "BANK" : "SYN"); break;
@@ -633,7 +658,7 @@ static void page_label(int page, int sub, char *o)
 
 static struct {
     uint32_t now, boot_t0;
-    uint8_t page, sub, trk, grid, spage, follow;
+    uint8_t page, sub, trk, grid, spage, follow, lfo_sel, lfo_row, name_pos;
     int8_t oct[M2K_TRACKS];            /* each track's keyboard octave, from its home (OCT-/+: the track in view's) */
     uint8_t note[M2K_TRACKS];          /* the last note played on each track: new trigs take it */
     /* steps held in GRID */
@@ -651,10 +676,12 @@ static struct {
     /* a section button held (HOME, EDIT): its keys and buttons (held_combo) */
     uint32_t hold_t0;                  /* HOME or EDIT pressed */
     uint8_t hold_used, pbank, pick[M2K_PATTERNS / 8], hclr;   /* the bank shown, the patterns picked, a first clear */
+    uint8_t home_pat_key[M2K_KEYS], home_pat_down, home_chain_build, home_chain_first;
+    uint8_t home_chain_pick[M2K_PATTERNS / 8];
     uint8_t pfb;                       /* PERFORM's bank on the black keys: 0 A, 1 B, 2 C (FX held: OCT+ on, OCT- back) */
     uint32_t seq_t0;                   /* SEQ pressed: a tap is GRID, held it is the SEQ layer */
     uint8_t seq_used;
-    uint32_t lay_t0[2];                /* FX, LFO pressed: a tap is the page, held the layer (PERFORM, momentary knobs) */
+    uint32_t lay_t0[2];                /* FX, LFO pressed: a tap opens the editor, held the layer (PERFORM, momentary knobs) */
     uint8_t lay_used[2];
     uint32_t tap_t[4];                 /* tap tempo's last taps (GLO + white 8) */
     uint8_t ntap;
@@ -705,11 +732,11 @@ static struct {
     int32_t icon_ph, icon_spd;         /* Q8 frames, and frames per second Q8 */
     uint32_t icon_hit;                 /* when the track in view last trigged (its mark jumps) */
     uint8_t icon_amp;                  /* how hard: the track's meter then, 0..63 */
+    int8_t battery;                    /* FM-1 indicator: -1 hidden, else 0..3 tags */
     int32_t mhist[16];                 /* the track in view's meter, a frame each (SWAV-SAW's teeth read it late) */
     uint8_t mh, saw_lv[3], saw_fall[3];
     int32_t meter[M2K_TRACKS];
-    /* the splash: when it began (boot_t0) and when it ends (a key, a button or a knob skips to its last part; the
-     * press is its alone, its release too) */
+    /* the splash: when it began (boot_t0) and when it ends (a button press skips it) */
     uint32_t splash_end, skip_keys;
     uint16_t skip_btns;
     uint8_t splashed, trans_wipe;      /* the wipe into HOME begun; a transition that is the wipe */
@@ -718,6 +745,9 @@ static struct {
     uint8_t leds[M2K_KEYS + B_COUNT];
     int8_t kw[M2K_KEYS], kb[M2K_KEYS];
 } ui;
+
+static int lfo_selected(void) { return ui.lfo_sel % 3; }
+static int lfo_row(void) { return ui.lfo_row & 1; }
 
 static void ui_forget(void);
 static int view_trk(void) { return ui.trk; }
@@ -732,7 +762,9 @@ static int ui_tr0(void) { return ui.trk < UI_KT ? 0 : ui.trk - UI_KT + 1; }
 #define ui_tr0() 0
 #endif
 
-#define SPLASH_MS 2100                 /* the splash at power-on, then the wipe into HOME */
+#define SPLASH_FIRST_MS 3000           /* MONOMA 26 title card */
+#define SPLASH_SECOND_MS 3000          /* MONO2K wordmark */
+#define SPLASH_TOTAL_MS (SPLASH_FIRST_MS + SPLASH_SECOND_MS)
 #define WIPE_MS 400
 
 /* a track at home on note n: its new trigs take n, its keys the octave whose lowest F is 1 to 12 semitones under n (a
@@ -1025,8 +1057,9 @@ static void ui_init(void)
     ui.follow = 1;
     ui.page = PG_HOME;
     ui.icon_spd = 6 << 8;
+    ui.battery = -1;
     ui.boot_t0 = 0xFFFFFFFFu;
-    ui.splash_end = SPLASH_MS;
+    ui.splash_end = SPLASH_TOTAL_MS;
 }
 
 static void start_glitch(int amt);
@@ -1046,6 +1079,17 @@ static void start_trans_any(int len, int down)
     ui.in_trans = 1;
 }
 
+int m2k_glo_page_active(void) { return ui.page == PG_GLO; }
+
+void m2k_battery(int adc)
+{
+    const int low = 520, full = 593;
+    if (adc < 0) ui.battery = -1;
+    else if (adc <= low) ui.battery = 0;
+    else if (adc >= full) ui.battery = 3;
+    else ui.battery = (int8_t)(((adc - low) * 3 + (full - low) / 2) / (full - low));
+}
+
 static void start_trans_dir(int len, int down) { if (!calm()) start_trans_any(len, down); }
 static void start_trans(int len) { start_trans_dir(len, 0); }
 static void start_glitch(int amt)
@@ -1060,9 +1104,9 @@ static void start_glitch(int amt)
 static int nsub(int page) { return page == PG_SYN && PAT(cur_pat)->machine[ui.trk] == M_WAV ? 4 : NSUB[page]; }
 static int snd_page(void) { return ui.page == PG_SYN && ui.sub >= 2 && ui.sub == nsub(PG_SYN) - 1; }
 
-/* SYN's pages are the machine's (BANK only for the wave machines): when the track's machine changes under them (ALGO,
- * another track, a sound loaded or pasted, an undo, another pattern) the library stays the library and a BANK that
- * went is SYN's second page, never a page past the last */
+/* SYN's pages are the machine's (BANK only for the wave machines): when the track's machine changes under them (by
+ * changing tracks, loading or pasting a sound, undoing, or changing patterns) the library stays the library and a
+ * BANK that went is SYN's second page, never a page past the last */
 static void syn_sub_check(void)
 {
     int n = nsub(PG_SYN);
@@ -1097,7 +1141,7 @@ static void undo_mark(int noun, int verb);
 
 /* a question (only before a write that cannot be taken back: a sound over a sound, every pattern, the demos, a
  * project): OCT+ YES, OCT- NO, anything else NO */
-enum { ASK_NONE, ASK_SND_OVER, ASK_WIPE, ASK_DEMO, ASK_PROJ, ASK_GRIDS };
+enum { ASK_NONE, ASK_SND_OVER, ASK_WIPE, ASK_DEMO, ASK_PROJ, ASK_PROJ_SAVE, ASK_GRIDS };
 /* what it asks about is taken as it is asked (the slot, its category, the track, the pattern, the project): a knob
  * turned or a pattern changed before the answer leaves the question as it reads */
 static struct { uint8_t kind, slot, cat, trk, pn, proj; uint32_t t; char a[20], b[28]; } ask;
@@ -1396,14 +1440,14 @@ static void lfo_wake(int t, int dest_code)
 }
 
 /* a link: GLO + LFO on any page, then turn what it should move, on any page, of any track: the turn is taken as its
- * DEST and TRCK (from the LFO page, the LFO in view; else the track's first free one). 10 s to choose; LFO or GLO + LFO
- * again lets go. (Not LFO twice: a quick hand turning its pages would arm it) */
+ * DEST and TRCK (from the LFO page, the LFO in view; else the track's first free one). 10 s to choose; GLO + LFO again
+ * lets go. An unmodified LFO tap cycles the editor, not the link. */
 static void link_arm(void)
 {
     if (ui.link) { ui.link = 0; return; }
     const uint8_t *k = PAT(cur_pat)->kit[ui.trk];
     int l = 0;
-    if (ui.page == PG_LFO) l = ui.sub % 3;
+    if (ui.page == PG_LFO) l = lfo_selected();
     else while (l < 2 && k[P_LFO + 8 * l + L_DEST]) l++;
     ui.link = (uint8_t)(l + 1); ui.link_trk = ui.trk; ui.link_t = ui.now | 1u;
     ui.focus_t = 0;
@@ -1534,7 +1578,7 @@ static void edit(int k, int d)
             dirty = 1;
         }
     } else if (code >= 0xC0) {
-        m2k_setting(code & 0x3F, nv);             /* (kept with the store: saved once it stands) */
+        m2k_setting(code & 0x3F, nv);             /* stored with the next explicit SAVE */
     } else if (code >= 0x80) {
         p->glob[code & 0x7F] = (uint8_t)nv;
     } else if (ui.grid && ui.nheld) {
@@ -1876,8 +1920,76 @@ static void mute_flip(int t)
     else toast(mute_will(t) ? "MUTED" : "UNMUTED", o);
 }
 
-/* a key's press, for its release (ui.kact): its note, a solo, a PERFORM effect, a page key, a step held */
-enum { KA_NONE, KA_NOTE, KA_SOLO, KA_PERF, KA_PKEY, KA_STEP };
+/* a key's press, for its release (ui.kact): its note, a solo, a PERFORM effect, a page key, a pattern, a step held */
+enum { KA_NONE, KA_NOTE, KA_SOLO, KA_PERF, KA_PKEY, KA_HPAT, KA_STEP };
+
+static void home_chain_clear(int cancel_build)
+{
+    if (cancel_build && ui.home_chain_build) {
+        seq_chain_cancel();
+        m_set(ui.home_chain_pick, 0, sizeof ui.home_chain_pick);
+    }
+    m_set(ui.home_pat_key, 0, sizeof ui.home_pat_key);
+    ui.home_pat_down = ui.home_chain_build = ui.home_chain_first = 0;
+}
+
+static void home_chain_mark(int n)
+{
+    if (n >= 0 && n < M2K_PATTERNS) ui.home_chain_pick[n >> 3] |= (uint8_t)(1u << (n & 7));
+}
+
+static void home_chain_marks_clear(void)
+{
+    m_set(ui.home_chain_pick, 0, sizeof ui.home_chain_pick);
+}
+
+static void pattern_key_select(int n)
+{
+    if (sq.playing && sq.queued == n && n != cur_pat) {
+        seq_chain_cancel();
+        home_chain_clear(0);
+        home_chain_marks_clear();
+        sq.jump = 1;
+        char a[16], *e = s_pat(a, n);
+        s_cpy(e, " NOW");
+        toast(a, 0);
+        return;
+    }
+    select_pattern(n);
+}
+
+static void home_pattern_down(int k, int n)
+{
+    if (ui.home_pat_key[k]) return;
+    ui.kact[k] = KA_HPAT;
+    ui.karg[k] = (uint8_t)n;
+    if (!ui.home_pat_down) {
+        if (!pat_can_open(n)) { select_pattern(n); ui.kact[k] = KA_NONE; return; }
+        m_set(ui.pick, 0, sizeof ui.pick);
+        pattern_key_select(n);
+        ui.pick[n >> 3] |= (uint8_t)(1u << (n & 7));
+        ui.home_chain_first = (uint8_t)n;
+    } else if (!ui.home_chain_build) {
+        if (!pat_can_open(n)) { toast("PATTERNS FULL", "CLEAR OR INIT ONE FIRST"); ui.kact[k] = KA_NONE; return; }
+        if (seq_chain_begin(ui.home_chain_first, n)) {
+            ui.pick[n >> 3] |= (uint8_t)(1u << (n & 7));
+            home_chain_marks_clear();
+            home_chain_mark(ui.home_chain_first);
+            home_chain_mark(n);
+            ui.home_chain_build = 1;
+            toast("BUILD CHAIN", "HOLD + PRESS MORE");
+        }
+    } else {
+        if (!pat_can_open(n)) toast("PATTERNS FULL", "CLEAR OR INIT ONE FIRST");
+        else if (!seq_chain_add(n)) toast("CHAIN FULL", "32 PATTERNS MAX");
+        else {
+            ui.pick[n >> 3] |= (uint8_t)(1u << (n & 7));
+            home_chain_mark(n);
+        }
+    }
+    ui.home_pat_key[k] = (uint8_t)(n + 1);
+    ui.home_pat_down++;
+}
 
 /* PERFORM's effects latched (the owner's, 2026-11-17): an effect's key double-tapped (the FM-1's black keys, the Move's
  * keyboard) stays on after it is let go, its key lit steady, as if held; tapped again it lets go. They stack as held
@@ -1934,6 +2046,19 @@ static void key_release(int k)
     case KA_SOLO: solo_key(arg, 0); break;
     case KA_PERF: pf_released(arg, ui.now - ui.kt0[k]); break;   /* (FX let go first has stopped it) */
     case KA_PKEY: if (ui.pkey == arg + 1) ui.pkey = 0; break;
+    case KA_HPAT:
+        if (ui.home_pat_key[k]) {
+            ui.home_pat_key[k] = 0;
+            if (ui.home_pat_down) ui.home_pat_down--;
+            if (!ui.home_pat_down) {
+                if (ui.home_chain_build && seq_chain_start()) toast("CHAIN", "REPEATS UNTIL CHANGED");
+                ui.home_chain_build = 0;
+                ui.home_chain_first = 0;
+                m_set(ui.pick, 0, sizeof ui.pick);
+                if (!sq.chain_on) home_chain_marks_clear();
+            }
+        }
+        break;
     case KA_STEP: {                                /* a quick tap on a trig removes it; held longer, it was looked at */
         int added = 1, was = 0;
         for (int i = 0; i < ui.nheld; i++) if (ui.held[i] == arg) { added = ui.held_added[i]; was = 1; }
@@ -2004,8 +2129,13 @@ static void key_event(int k, int down)
         ui.seq_used = 1;
         return;
     }
-    if (held(B_HOME) && !held(B_GLO)) {       /* HOME held: the white keys the bank's 16 patterns, the black 1-4 the bank */
+    if (held(B_HOME) && !held(B_GLO)) {       /* HOME: the white keys the bank's 16 patterns, the black 1-4 the bank */
         ui.hold_used = 1;
+        if (ui.latch == B_HOME + 1 && b >= 5) { /* latched: black keys 6-11 (F#4-F#5) mute tracks 1-6 */
+            int t = b - 5;
+            mute_to(t, !mute_will(t));
+            return;
+        }
         if (b >= 0 && b < M2K_BANKS) {
             ui.pbank = (uint8_t)b;
             char a[8] = {'B', 'A', 'N', 'K', ' ', (char)('A' + b), 0};
@@ -2014,15 +2144,12 @@ static void key_event(int k, int down)
         }
         if (w >= 0 && ui.pbank * 16 + w < M2K_PATTERNS) {
             int n = ui.pbank * 16 + w;
-            if (sq.playing && sq.queued == n && n != cur_pat) {   /* again before the bar: now */
-                sq.jump = 1;
-                char a[16], *e = s_pat(a, n);
-                s_cpy(e, " NOW");
-                toast(a, 0);
+            if (ui.latch == B_HOME + 1) {
+                home_pattern_down(k, n);
                 return;
             }
             ui.pick[n >> 3] |= (uint8_t)(1u << (n & 7));
-            select_pattern(n);
+            pattern_key_select(n);
         }
         return;
     }
@@ -2090,15 +2217,18 @@ static void key_event(int k, int down)
     ui.kact[k] = KA_STEP; ui.karg[k] = (uint8_t)s;
 }
 
-/* the splash, while it runs: a key, a button or a knob (not the master, a pot that drifts) ends it; the press is the
- * splash's alone and so is its release, so nothing plays or opens under it */
+/* Keys are ignored during the intro, and their releases are swallowed too. */
 static int splash_on(void) { return ui.boot_t0 != 0xFFFFFFFFu && ui.now - ui.boot_t0 < ui.splash_end; }
 static void splash_skip(void) { ui.splash_end = ui.now - ui.boot_t0; }
 
 void m2k_key(int k, int down)
 {
     if (k < 0 || k >= M2K_KEYS) return;
-    if (down && splash_on()) { splash_skip(); ui.skip_keys |= 1u << k; return; }
+    if (splash_on()) {
+        if (down) ui.skip_keys |= 1u << k;
+        if (!down && ((ui.skip_keys >> k) & 1u)) ui.skip_keys &= ~(1u << k);
+        return;
+    }
     if (!down && ((ui.skip_keys >> k) & 1u)) { ui.skip_keys &= ~(1u << k); return; }
     syn_sub_check();
     cat.t = ui.now;
@@ -2490,7 +2620,6 @@ static void ask_answer(int yes)
         keys_home();
         toast("ALL PATTERNS INIT", "THE SOUND LIBRARY KEPT");
         start_glitch(5);
-        dirty = 1;
         undo.ok = 0;
         break;
     case ASK_DEMO:
@@ -2499,7 +2628,6 @@ static void ask_answer(int yes)
         if (cur_pat < FACTORY_DEMOS) keys_home();
         toast("DEMOS BACK", "A01-A04, THE REST KEPT");
         start_glitch(5);
-        dirty = 1;
         undo.ok = 0;
         break;
     case ASK_GRIDS:                                    /* the pattern asked about, its followers as they are */
@@ -2515,8 +2643,16 @@ static void ask_answer(int yes)
         o[0] = 'P'; o[1] = (char)('1' + ask.proj); o[2] = ' '; s_cpyn(o + 3, m2k_project_name(ask.proj), 9);
         toast("LOADED", o);
         start_glitch(4);
-        dirty = 1;
         undo.ok = 0;
+        break;
+    case ASK_PROJ_SAVE:
+        if (project_save(ask.proj)) {
+            o[0] = 'P'; o[1] = (char)('1' + ask.proj); o[2] = ' ';
+            s_cpyn(o + 3, m2k_project_name(ask.proj), 9);
+            toast("PROJECT SAVED", o);
+            dirty = 1;
+            ui.save_t = ui.now | 1u;
+        } else toast("PROJECT FULL", "NOT SAVED");
         break;
     default: break;
     }
@@ -2561,6 +2697,7 @@ static void latch_off(void)
     if (!ui.latch) return;
     int b = ui.latch - 1;
     ui.latch = 0;
+    if (b == B_HOME) home_chain_clear(1);
     if (b == B_FX) { for (int k = 0; k < PF_COUNT; k++) if (perf.on[k]) bus_perform(k, 0); pf_unlatch(); ui.paway = 0; }
     char a[12];
     s_cpy(s_cpy(a, BTN_N[b]), " LET GO");
@@ -2746,7 +2883,7 @@ static void button_event(int b, int down)
         down = 1;                      /* (the release does what the press did) */
     }
     if (b != B_GLO && !down && !was) return;
-    if (b == B_FX || b == B_LFO) {    /* a tap: the page; held: PERFORM (FX), the momentary knobs (LFO) */
+    if (b == B_FX || b == B_LFO) {    /* taps: FX editor or next LFO; held: PERFORM (FX), momentary knobs (LFO) */
         int i = b == B_LFO;
         if (down) {
             if (!i && ui.latch == B_FX + 1 && ui.paway) { ui.lay_t0[0] = ui.now | 1u; ui.lay_used[0] = 0; return; }
@@ -2761,9 +2898,17 @@ static void button_event(int b, int down)
         if (b == B_FX) { for (int k = 0; k < PF_COUNT; k++) if (perf.on[k]) bus_perform(k, 0); pf_unlatch(); }
         else mom_release();
         if (used || hd >= 400) return;
-        if (i) ui.link = 0;
-        go(b == B_FX ? PG_FX : PG_LFO);
-        if (!i) latch_tapped(b, hd);
+        if (i) {
+            ui.link = 0;
+            if (ui.page == PG_LFO) {
+                ui.sub = 0;
+                ui.lfo_sel = (uint8_t)((lfo_selected() + 1) % 3);
+                ui.focus_t = 0;
+            } else go(PG_LFO);
+        } else {
+            if (ui.page != PG_FX) go(PG_FX);
+            latch_tapped(b, hd);
+        }
         return;
     }
     if (b == B_SEQ) {                  /* a tap: GRID (or out of it); held: the SEQ layer (its keys and knobs) */
@@ -2906,6 +3051,9 @@ static void select_pattern(int n)
     n = (n % M2K_PATTERNS + M2K_PATTERNS) % M2K_PATTERNS;
     char a[24], *e = s_pat(a, n);
     if (!pat_can_open(n)) { toast("PATTERNS FULL", "CLEAR OR INIT ONE FIRST"); return; }   /* (the FM-1's memory) */
+    seq_chain_cancel();
+    home_chain_marks_clear();
+    home_chain_clear(0);
     if (sq.playing) {
         sq.queued = (uint8_t)n;
         *e++ = ' ';
@@ -2953,11 +3101,50 @@ void m2k_tempo(int d)
 void m2k_encoder(int e, int d)
 {
     if (!d) return;
-    if (e != E_MASTER && splash_on()) { splash_skip(); return; }
+    if (e != E_MASTER && splash_on()) return;
     syn_sub_check();
     if (e != E_MASTER) ui.card_used = 1;          /* (the master is a pot: it can drift) */
     if (e != E_MASTER) cat.t = ui.now;
     m2k_pattern_t *p = PAT(cur_pat);
+    if (ui.page == PG_GLO && ui.sub == GS_NAME && e >= E_K1 && e <= E_K3) {
+        static const char chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        int len = 0;
+        while (len < 7 && p->name[len]) len++;
+        if (e == E_K1) {
+            int max_pos = len < 7 ? len : 6;
+            int pos = ui.name_pos > max_pos ? max_pos : ui.name_pos;
+            if (d > 0) {
+                int room = max_pos - pos;
+                pos += d < room ? d : room;
+            } else {
+                int steps = d < -7 ? 7 : -d;
+                pos = pos > steps ? pos - steps : 0;
+            }
+            ui.name_pos = (uint8_t)pos;
+        } else if (e == E_K2) {
+            int at = 0;
+            while (chars[at] && chars[at] != p->name[ui.name_pos]) at++;
+            if (!chars[at]) at = 0;
+            int n = (int)(sizeof chars - 1);
+            int next = (at + d % n + n) % n;
+            if (p->name[ui.name_pos] != chars[next]) {
+                undo_mark(N_PAT, 25);
+                p->name[ui.name_pos] = chars[next];
+                p->name[7] = 0;
+            }
+        } else if (d < 0) {
+            int remove = d < -7 ? 7 : -d;
+            ui.name_pos = (uint8_t)(ui.name_pos > remove ? ui.name_pos - remove : 0);
+            if (remove > len) remove = len;
+            if (remove) {
+                int end = len - remove;
+                undo_mark(N_PAT, 25);
+                m_set(p->name + end, 0, (uint32_t)(8 - end));
+            }
+        }
+        syn_sub_check();
+        return;
+    }
     switch (e) {
     case E_SELECT:
         if (ui.grid && ui.nheld) { held_note(d); break; }
@@ -2970,12 +3157,6 @@ void m2k_encoder(int e, int d)
             break;
         }
         if (cat.open) { edit(0, d); break; }          /* the catalogue: SELECT scrolls it as KNOB 1 does, heard */
-        if (ui.page == PG_LFO) {                       /* LFO's pages: LFO 1 2 3, the half in view kept (the owner's) */
-            ui.sub = (uint8_t)(ui.sub - ui.sub % 3 + (ui.sub % 3 + (d > 0 ? 1 : 2)) % 3);
-            if (ui.link) { ui.link = (uint8_t)(ui.sub % 3 + 1); ui.link_trk = ui.trk; ui.link_t = ui.now | 1u; }   /* (armed: the one in view) */
-            ui.focus_t = 0;
-            break;
-        }
         {                                              /* the track (Demake's synth), past a POLY lead's voices */
             int t = ui.trk;
             do t = (t + M2K_TRACKS + (d > 0 ? 1 : -1)) % M2K_TRACKS; while (pv.lead[t] != t);
@@ -3000,9 +3181,24 @@ void m2k_encoder(int e, int d)
             ui.held_edit = 1;
             break;
         }
-        /* ALGORITHM: the track's machine, its name, on every page (the owner's: "ALGO always changes the synth engine");
-         * in the catalogue nothing (the sound shown is the track's while it is open) */
+        /* In a page editor, ALGORITHM cycles subpages; elsewhere it changes the machine. */
         if (cat.open) break;
+        if (ui.page == PG_FX) {
+            ui.sub = (uint8_t)((ui.sub + 4 + (d > 0 ? 1 : -1)) % 4);
+            ui.focus_t = 0;
+            break;
+        }
+        if (ui.page == PG_LFO) {
+            ui.lfo_row ^= 1;
+            ui.focus_t = 0;
+            break;
+        }
+        if (ui.page == PG_SYN || ui.page == PG_AMP || ui.page == PG_FILT || ui.page == PG_ARP || ui.page == PG_GLO) {
+            const int n = nsub(ui.page);
+            ui.sub = (uint8_t)((ui.sub + n + (d > 0 ? 1 : -1)) % n);
+            ui.focus_t = 0;
+            break;
+        }
         set_machine(M_ORDER[(m_place(p->machine[ui.trk]) + M_COUNT + (d > 0 ? 1 : -1)) % M_COUNT]);
         break;
     case E_PRESET: {
@@ -3201,6 +3397,14 @@ static int bar_tag(int x, int y, const char *s, int on)
     return w;
 }
 
+static void battery_icon(int x, int y)
+{
+    frame(x, y, 16, 10, 0);
+    rect(x + 16, y + 3, 2, 4, 0);
+    for (int i = 0; i < ui.battery; i++)
+        rect(x + 4 + i * 3, y + 3, 2, 4, 0);
+}
+
 static void header(void)
 {
     rfill(0, 0, 240, HEAD_H, 1);                       /* (its ends rounded, Elektron's title bars') */
@@ -3213,6 +3417,10 @@ static void header(void)
     char t[8];
     s_int(t, (int)seq_bpm());
     xr -= text_r(&F_S, xr + 1, y, t, 0, 0) + 6;
+    if (ui.page == PG_GLO && ui.battery >= 0) {
+        battery_icon(xr - 21, y);
+        xr -= 25;
+    }
     if (sq.rec) { blit((ui.now >> 8) & 1 ? REC_ON : REC_OFF, 8, 8, xr - 7, y + 1, 4); xr -= 8 + 6; }   /* (paper) */
     char a[8];
     s_pat(a, cur_pat);
@@ -3306,7 +3514,7 @@ static int icon_of(const pi_t *pi)
     case K_FOCT: case K_FWID: return IC_FILT;
     case K_LWAV: case K_DWV4: case K_DWV5: case K_SIDW: return IC_WAVE;
     case K_ALGO: case K_VOIC: case K_VOF1: case K_VOF2: case K_CONS: case K_TRK: case K_DEST: case K_LTRG: case K_AMOD:
-    case K_SCRN: case K_ONOFF: case K_SYIN: case K_NTIN: case K_THRU: case K_MUTQ: case K_MOTN: case K_REST: case K_SCAT: case K_MODT:
+    case K_SCRN: case K_PALETTE: case K_ONOFF: case K_SYIN: case K_NTIN: case K_THRU: case K_MUTQ: case K_MUTM: case K_MOTN: case K_REST: case K_VIEW: case K_SCAT: case K_MODT:
     case K_WBNK: case K_SIDM: case K_MSRC: case K_GRES: case K_LANE: case K_PROJ: case K_SSEL: case K_LOAD: case K_SLOAD:
     case K_SSAVE: case K_WIPE: case K_DEMO:
 #ifdef M2K_SPU
@@ -3446,6 +3654,35 @@ static int knob_mod(int code, int *out)
 
 static void knobs(void)
 {
+    if (ui.page == PG_GLO && ui.sub == GS_NAME) {
+        const m2k_pattern_t *p = PAT(cur_pat);
+        for (int k = 0; k < 4; k++) {
+            int x = k * 60, cx = x + KX, center = cx + 26;
+            CELL(x, KNOB_Y, x + 60, KNOB_R, cx, KNOB_Y + 2, cx + KW, KNOB_R - 2);
+            if (k == 0) {
+                char v[4];
+                s_int(v, ui.name_pos + 1);
+                tx_bc(&F_L, center, 40, v, 1);
+            } else if (k == 1) {
+                char v[2] = {p->name[ui.name_pos] ? p->name[ui.name_pos] : ' ', 0};
+                tx_bc(&F_L, center, 40, v, 1);
+            } else if (k == 2) {
+                rframe(center - 14, K_IY, 28, 20, 1, 1);
+                line2(center + 6, K_IY + 10, center - 5, K_IY + 10);
+                line2(center - 5, K_IY + 10, center + 1, K_IY + 4);
+                line2(center - 5, K_IY + 10, center + 1, K_IY + 16);
+            } else {
+                for (int i = 0; i < 20; i += 4) {
+                    rect(cx + 16 + i, K_IY, 2, 2, 1); rect(cx + 18 + i, K_IY + 18, 2, 2, 1);
+                    rect(cx + 16, K_IY + 2 + i, 2, 2, 1); rect(cx + 34, K_IY + i, 2, 2, 1);
+                }
+            }
+            static const char *const label[3] = {"POS", "CHAR", "DEL"};
+            if (k < 3) tx_bc(&F_S, center, K_LB, label[k], 1);
+        }
+        rule_h(SX0, KNOB_R, STW, 1);
+        return;
+    }
     for (int k = 0; k < 4; k++) {
         int x = k * 60, cx = x + KX, code = knob_at(k);
         CELL(x, KNOB_Y, x + 60, KNOB_R, cx, KNOB_Y + 2, cx + KW, KNOB_R - 2);
@@ -3696,7 +3933,7 @@ static void lane_step(int x, int b, int t, int s)
     const m2k_pattern_t *p = PAT(cur_pat);
     const int lt = pv.lead[t];         /* (a POLY voice: its steps on its lead's length and clock, its mute and chance) */
     if (s >= tlen_of(lt)) return;
-    int muted = (p->mute >> lt) & 1, h = 0, lk = 0, pr = PROB_PCT[p->glob[G_TPRB1 + lt] & 15];
+    int muted = (mute_effective() >> lt) & 1, h = 0, lk = 0, pr = PROB_PCT[p->glob[G_TPRB1 + lt] & 15];
     if (lane_of(p, t)) {
         uint32_t len = (uint32_t)seq_len(), n = !sq.playing ? 0 : spd_of(t) == 4 ? sq.n1x : sq.tk[t];
         int hit = grids_hit(p, lane_of(p, t) - 1, (n ? (n - 1) / len * len : 0) + (uint32_t)s, 0);
@@ -4035,7 +4272,7 @@ static void bar_bi(int x, int x0, int y, int mid, int light)
 
 /* SYN: the machine (Hortator's machine page): its class and style in the light type, its model big, punch, metal and
  * plastic five cells each (dealt in as it arrives); its mark at the right, jumping on the track's hits, a cell a
- * machine under it; at the foot which of the machines, and ALGO to turn it */
+ * machine under it; at the foot which machine and ALGO to turn its pages */
 static void syn_picture(int busy)
 {
     const int m = PAT(cur_pat)->machine[ui.trk];
@@ -4062,7 +4299,7 @@ static void syn_picture(int busy)
     *e++ = ' '; *e++ = (char)('0' + i / 10); *e++ = (char)('0' + i % 10); *e++ = '/';
     s_int(e, M_COUNT);
     tx_b(&F_S, SX0, INFO_B, o, 1);
-    static const char *const H[2] = {"ALGO", "MACHINE"};
+    static const char *const H[2] = {"ALGO", "PAGE"};
     hints(SX1 - 2 - text_w(&F_S, H[0], 0) - 7 - text_w(&F_S, H[1], 0), INFO_B, SX1, H, 1);
 }
 
@@ -4280,133 +4517,70 @@ static void filt_picture(int busy, const uint8_t *k, int fk)
     }
 }
 
-/* FX: the EQ's band in bars about its 0 dB line and the rate's reduction as a stepped sine, each named at its left;
- * DELAY's echoes, a bar each as loud as the feedback leaves it, lit as it sounds; DSTR a sine through the track's
- * destruction in bars about its middle; MOD the sweep at its rate, as deep as DPTH, its mix a bar at the foot */
-static void fx_picture(int busy, const uint8_t *k, int fk)
+static void lfo_trace(const uint8_t *k, int l, int x0, int y, int w, int A, int xn, int rw);
+
+/* LFO editor: ALGORITHM picks the knob row; show the other row here, with the selected LFO's live view. */
+static void lfo_edit_page(void)
 {
-    if (ui.sub == 1) {
-        int dt = k[P_DTIM] ? k[P_DTIM] : 1, fbk = k[P_DFB], lvl = 256;   /* (feedback: 64 is unity) */
-        uint32_t ms_step = 15000u / seq_bpm(), since = ui.now - ui.flash_t[ui.trk];   /* (a sixteenth in ms) */
-        const int top = 76, yb = 176;
-        for (int i = 0; i < 6; i++) bar_col(SX0 + i, SX0, top, yb, 0);   /* the sound itself */
-        for (int e = 0; e < 12; e++) {
-            int x = SX0 + 12 + (dt * (e + 1) * (STW - 18)) / 128;
-            if (x + 6 > SX1) break;
-            int h = ((yb - top) * lvl) >> 8;
-            uint32_t at = (uint32_t)dt * (uint32_t)(e + 1) * ms_step / 16u;
-            int lit = since >= at && since < at + 90;
-            for (int i = 0; i < 6; i++) bar_col(x + i, x, yb - h, yb, !lit);
-            lvl = CLAMP((lvl * fbk) >> 6, 0, 256);
-            if (lvl < 8) break;
-        }
-        dots_h(SX0, yb + 1, STW);
-        if (!busy) { tx_b(&F_S, SX0, INFO_B, "DRY", 1); tx_br(&F_S, SX1, INFO_B, "ECHOES", 1); }
-        return;
+    const int lfo = lfo_selected();
+    const int row = lfo_row() ^ 1;
+    const int label_b = 128, value_b = 144;
+    const char *title = row ? "SETUP" : "MOVEMENT";
+    char editing[20];
+    s_int(s_cpy(editing, "EDITING LFO "), lfo + 1);
+    tx_b(&F_S, SX0 + 2, 84, editing, 1);
+    tx_b(&F_S, SX0 + 2, 116, title, 1);
+    for (int i = 0; i < 4; i++) {
+        const int code = lfo_param(lfo, row, i), cx = 30 + i * 60;
+        const pi_t *pi = pinfo(ui.trk, code);
+        char value[20];
+        const char *unit;
+        fmt(pi, ui.trk, knob_value(code), value, &unit);
+        tx_bc(&F_S, cx, label_b, pi->s4, 1);
+        int tr;
+        const char *text_value = value;
+        const m2k_font_t *font = fit_font(&F_L, &text_value, 0, 52, &tr);
+        if (!font) { font = &F_S; tr = 0; }
+        text_c(font, cx, value_b - font->base, text_value, 1, tr);
     }
-    if (ui.sub == 2) {
-        int bits = 16 - (k[P_BITS] * 14 >> 7), fold = k[P_FOLD], xm = (k[P_XOR] * k[P_XOR] * 2) & 0x7FFF;
-        int srr = k[P_SRR], step = (128 - srr) * (128 - srr) * 4, acc = 0, hold = 0;
-        uint32_t ph = (uint32_t)ui.now * 2000000u;
-        const int mid = 124;
-        for (int i = 0; i < STW; i++) {
-            int32_t s = sinp(ph + (uint32_t)i * (0xFFFFFFFFu / STW) * 2) * 7 / 8;
-            if (fold) s = fold16((s * (256 + fold * 6)) >> 8);
-            if (xm) s = (int16_t)((uint16_t)s ^ (uint16_t)xm);
-            if (bits < 16) s = (s >> (16 - bits)) * (1 << (16 - bits));   /* a multiply: no left shift of a negative */
-            acc += step;
-            if (acc >= 65536 || i == 0) { acc -= 65536; hold = s; }
-            if (srr) s = hold;
-            bar_bi(SX0 + i, SX0, mid - (s * 52 >> 15), mid, 0);
-        }
-        dots_h(SX0, mid, STW);
-        return;
-    }
-    if (ui.sub == 3) {
-        static const char *const N[3] = {"CHORUS", "FLANGER", "PHASER"};
-        int type = (k[P_MODT] * 3) >> 7, dep = k[P_MODD], mix = k[P_MODM];
-        uint32_t ph = (uint32_t)ui.now * (T_MOD_INC[k[P_MODR]] * 44u);
-        const int yb = 168, amp = 4 + dep * 44 / 127, mid = yb - 48;
-        for (int i = 0; i < STW; i++) {
-            int32_t tri = (int32_t)((ph + (uint32_t)i * (0xFFFFFFFFu / STW)) >> 16);
-            tri = tri < 32768 ? tri : 65535 - tri;
-            bar_col(SX0 + i, SX0, mid + amp - (tri * amp * 2 >> 15) - 4, yb, fk == 3);
-        }
-        dots_h(SX0, yb + 1, STW);
-        if (busy) return;
-        tx_b(&F_S, SX0, INFO_B, N[type], 1);
-        int bx = 160, bw = SX1 - bx, f = mix * bw / 127;
-        tx_br(&F_S, bx - 8, INFO_B, "MIX", 1);
-        dots_h(bx, INFO_B - 3, bw);
-        rect(bx, INFO_B - 4, f, 2, 1);
-        return;
-    }
-    /* EQ and RATE, each its row: its name at the left, its picture from 44 */
-    const int X = 44, W = SX1 - X;
-    tx_b(&F_S, SX0, 104, "EQ", 1);
-    tx_b(&F_S, SX0, 164, "RATE", 1);
-    int f = k[P_EQF] * (W - 1) / 127, g = k[P_EQG] - 64, emid = 100, bw = W / 4;
-    for (int i = 0; i < W; i++) {
-        int d = i - f, bump = d > -bw && d < bw ? (g * (bw - (d < 0 ? -d : d))) / bw : 0;
-        bar_bi(X + i, X, emid - bump * 28 / 64, emid, fk == 2 || fk == 3);
-    }
-    dots_h(X, emid, W);
-    handle(X + f, emid - g * 28 / 64, fk == 0 || fk == 1);
-    int n = 4 + (127 - k[P_SRR]) * 40 / 127, smid = 160;
-    for (int i = 0; i < W; i++) {
-        int q = (i * n / W) * W / n;
-        bar_bi(X + i, X, smid - (sinp((uint32_t)q * (0xFFFFFFFFu / W)) * 14 >> 15), smid, fk == 0 || fk == 1);
-    }
-    dots_h(X, smid, W);
-    (void)busy;
+    lfo_trace(PAT(cur_pat)->kit[ui.trk], lfo, SX0 + 4, 152, 100, 13, SX0 + 124, SX1 - SX0 - 124);
 }
 
-/* LFO: all three on one page, a row each, everything each does in view: its number (solid for the one the knobs turn),
- * its wave in bars from its dotted zero line as deep as DPTH swings it (light for the two the knobs do not turn), a
- * dotted cursor where its phase is, a marker on the value it sends, and from that a cable to where it goes, moving with
- * it (the track first when another's); its rate under that, or why nothing moves. (A scope of its past would alias: a
- * 1/16 LFO turns faster than the FM-1 draws) */
-static void lfo_page(const uint8_t *k)
+/* One LFO's live trace: its wave in bars from its dotted zero line as deep as DPTH swings it, a dotted cursor where its
+ * phase is, a marker on the value it sends, and a cable to where it goes; its rate under that, or why nothing moves. */
+static void lfo_trace(const uint8_t *k, int l, int x0, int y, int w, int A, int xn, int rw)
 {
-    const int el = ui.sub % 3, x0 = SX0 + 20, w = 72, A = 13, xn = x0 + w + 40, rw = SX1 - xn;
+    const int mid = y + 15, to = trck_of(k[P_LFO + 8 * l + L_TRCK]);
+    const uint8_t *b = &k[P_LFO + 8 * l];
     const trk_t *tk = &trk[ui.trk];
-    for (int l = 0; l < 3; l++) {
-        const uint8_t *b = &k[P_LFO + 8 * l];
-        const int y = PIC_T + l * 36, mid = y + 15, on = l == el, to = trck_of(b[L_TRCK]);
-        char n[2] = {(char)('1' + l), 0}, d[20], r[20], *e = d;
-        const char *u;
-        if (on) inv_tag(&F_S, SX0 + 2, mid + 5, n); else tx_b(&F_S, SX0 + 2, mid + 5, n, 1);
-        dots_h(x0, mid, w);
-        if (to != ui.trk && b[L_DEST]) { e = s_cpy(e, "T"); e = s_int(e, to + 1); e = s_cpy(e, " "); }
-        fmt(&PI_LFO[8 * l + L_DEST], to, b[L_DEST], e, &u);
-        lite_fit(xn, y + 12, d, b[L_DEST] ? e : 0, rw);
-        if (!b[L_DEST]) {
-            if (on) lite_fit(xn, y + 28, "TURN DEST", 0, rw);
-            continue;
-        }
-        int wave = (b[L_WAVE] * 7) >> 7, a = b[L_DPTH] - 64;
-        int32_t rr = 0;
-        const int amp = (A * a) / 64;                   /* (the knob's own distance: the depth's law is fine near 0) */
-        for (int i = 0; i < w; i++) {
-            int32_t v = wave == 6 ? (int32_t)(hash32((uint32_t)(i / 6) + 77u) >> 16) - 32768
-                                  : lfo_shape(wave, (uint32_t)i * (0xFFFFFFFFu / (uint32_t)(w - 1)), &rr);
-            bar_bi(x0 + i, x0, mid - (int)((v * amp) >> 15), mid, !on);
-        }
-        int cx = x0 + (int)(((tk->lph[l] >> 16) * (uint32_t)(w - 1)) >> 16);
-        int cy = mid - (int)((tk->lval[l] * amp) >> 15);
-        dots_v(cx, y + 1, 29);
-        marker(cx, cy);
-        if (a) { line(x0 + w + 3, cy, xn - 6, y + 7, 1); rect(xn - 6, y + 6, 3, 3, 1); }
-        if (!a) { lite_fit(xn, y + 28, "NO DEPTH", 0, rw); continue; }
-        s_lfo_cycle(r, &u, b[L_SPD], choice_of(K_MULT, b[L_MULT]));
-        if (*u && u[0] != 'N' && u[0] != 'S' && text_w(&F_S, r, 0) + text_w(&F_S, u, 0) + 4 <= rw) {
-            e = r;                                      /* bars, beats and hertz say so where they fit */
-            while (*e) e++;
-            *e++ = ' ';
-            s_cpyn(e, u, (int)(r + sizeof r - e));
-        }
-        lite_fit(xn, y + 28, r, 0, rw);
+    char d[20], r[20], *e = d;
+    const char *u;
+    dots_h(x0, mid, w);
+    if (to != ui.trk && b[L_DEST]) { e = s_cpy(e, "T"); e = s_int(e, to + 1); e = s_cpy(e, " "); }
+    fmt(&PI_LFO[8 * l + L_DEST], to, b[L_DEST], e, &u);
+    lite_fit(xn, y + 12, d, b[L_DEST] ? e : 0, rw);
+    const int wave = (b[L_WAVE] * 7) >> 7, depth = b[L_DPTH] - 64;
+    int32_t rr = 0;
+    const int amp = (A * depth) / 64;                    /* (the knob's own distance: the depth's law is fine near 0) */
+    for (int i = 0; i < w; i++) {
+        int32_t v = wave == 6 ? (int32_t)(hash32((uint32_t)(i / 6) + 77u) >> 16) - 32768
+                              : lfo_shape(wave, (uint32_t)i * (0xFFFFFFFFu / (uint32_t)(w - 1)), &rr);
+        bar_bi(x0 + i, x0, mid - (int)((v * amp) >> 15), mid, 0);
     }
+    int cx = x0 + (int)(((tk->lph[l] >> 16) * (uint32_t)(w - 1)) >> 16);
+    int cy = mid - (int)((tk->lval[l] * amp) >> 15);
+    dots_v(cx, y + 1, 29);
+    marker(cx, cy);
+    if (depth) { line(x0 + w + 3, cy, xn - 6, y + 7, 1); rect(xn - 6, y + 6, 3, 3, 1); }
+    if (!depth) { lite_fit(xn, y + 28, "NO DEPTH", 0, rw); return; }
+    s_lfo_cycle(r, &u, b[L_SPD], choice_of(K_MULT, b[L_MULT]));
+    if (*u && u[0] != 'N' && u[0] != 'S' && text_w(&F_S, r, 0) + text_w(&F_S, u, 0) + 4 <= rw) {
+        e = r;                                          /* bars, beats and hertz say so where they fit */
+        while (*e) e++;
+        *e++ = ' ';
+        s_cpyn(e, u, (int)(r + sizeof r - e));
+    }
+    lite_fit(xn, y + 28, r, 0, rw);
 }
 
 /* ARP: the notes it plays in its order, a bar each rising (an octave's range up the staircase), the one sounding
@@ -4434,6 +4608,25 @@ static void poly_picture(int t)
             tx_bc(&F_S, cx, 180, nt, 1);
         }
         else dots_h(cx - 6, 179, 12);
+    }
+}
+
+static void fx_menu_picture(void)
+{
+    for (int row = 0; row < 3; row++) {
+        const int set = (ui.sub + row + 1) % 4;
+        const int y = PIC_T +0 + row * 40, baseline = y + 32;
+        for (int k = 0; k < 4; k++) {
+            const int code = knob_param(PG_FX, set, k), cx = k * 60 + 30;
+            const pi_t *pi = pinfo(ui.trk, code);
+            const int v = knob_value(code), lo = kind_min(pi->kind), span = kind_max(pi->kind) - lo;
+            int q = span ? CLAMP(((v - lo) * 256) / span, 0, 256) : 0;
+            char value[16];
+            const char *unit;
+            fmt(pi, ui.trk, v, value, &unit);
+            icon(icon_of(pi), pi, k * 60 + KX, y, v, q, value);
+            tx_bc(&F_S, cx, baseline, pi->s4, 1);
+        }
     }
 }
 
@@ -4525,11 +4718,10 @@ static int track_load(int t)
 
 static void play_picture(int busy)
 {
-    const m2k_pattern_t *p = PAT(cur_pat);
     const int fast = (ui.now >> 7) & 1;
     for (int j = 0; j < UI_KT; j++) {
         const int i = ui_tr0() + j, x = SX0 + (j % 3) * 80, y = 72 + (j / 3) * 32, w = 72, b = 1 << pv.lead[i];
-        int muted = p->mute & b, solo = sq.solo;
+        int muted = mute_effective() & b, solo = sq.solo;
         if (fast && (sq.mq_m & b)) muted = sq.mq_v & b;
         if (fast && (sq.sq_m & b)) solo = (solo & ~b) | (sq.sq_v & b);
         if (fast && (sq.solo_rel & b)) solo |= b;
@@ -4585,24 +4777,29 @@ static void play_picture(int busy)
 /* GLO > HELP: the manual on the device, a page a topic, KNOB 1 turns them. Every line what a hand does, by the panel's
  * names (about 25 characters a line: the audit holds them to the screen) */
 static const char *const HELP[HELP_N][7] = {
-    {"START", "SELECT: THE TRACK", "PRESETS: ITS SOUND, HEARD", "OCT+ KEEPS IT, OCT- BACK", "ALGO: ITS MACHINE",
+    {"START", "SELECT: THE TRACK", "PRESETS: ITS SOUND, HEARD", "OCT+ KEEPS IT, OCT- BACK", "ALGO: MACHINE / PAGE",
      "SEQ: KEYS BECOME STEPS", "PLAY: GO"},
     {"STEPS", "SEQ, THEN TAP KEYS: TRIGS", "HOME: THEIR NOTES", "HOLD A STEP: ITS CARD", "BLACK 1-6: THE TRACK",
      "BLACK 7-10: THE PAGE", "BLACK 11: MUTE"},
     {"A HELD STEP", "A KNOB: A LOCK ON IT", "OCT- + KNOB: LOCK OFF", "ITS CARD SAYS THE REST", "BLACK 1-5: ITS TRIG TYPE",
      "A LATER KEY: ITS LENGTH", "BLACK 6-11: QUICK CHANCES"},
-    {"SOUND", "EDIT: THE MACHINE'S KNOBS", "ENV: AMP ADSR, VOL, HOLD", "SEL: FILTER AND ITS ADSR", "FX: DELAY, DSTR, MOD",
+    {"SOUND", "EDIT: THE MACHINE'S KNOBS", "ENV: AMP ADSR, VOL, HOLD", "SEL: FILTER AND ITS ADSR", "FX: ALGO CYCLES 4 SETS",
      "OCT- + KNOB: ITS DEFAULT", "EDIT + SAVE: KEEP A SOUND"},
-    {"LFO", "GLO + LFO, TURN ANY KNOB:", "IT MOVES THAT, ANY PAGE", "LFO: ALL THREE AT ONCE", "SELECT PICKS LFO 1 2 3",
-     "A RULE UNDER A KNOB: MOVED", "LFO HELD: KNOBS COME BACK"},
+    {"LFO", "ALGO: MOVEMENT / SETUP", "LIVE + 8 PARAMS", "LFO: CYCLE 1-3",
+     "GLO + LFO: TURN ANY KNOB", "A RULE MARKS WHAT IT MOVES", "LFO HELD: KNOBS COME BACK"},
     {"PATTERNS", "ON HOME, PRESETS PICKS", "HOME HELD: THE KEYS PICK", "BLACK 1-4: THE BANK", "PLAYING: AT THE BAR'S END",
      "GLO + REC COPY, PLAY PASTE", "GLO + SEQ CLEAR"},
     {"RECORD", "PLAY, REC: NOTES LAND", "REC, STOPPED: NOTE BY NOTE", "EDIT RESTS, PRESETS MOVES", "REC HELD: FILL",
      "KNOBS WHILE REC: LOCKS", 0},
     {"PERFORM", "FX HELD: BLACK KEYS, FX", "OCT- OCT+: BANKS A B C", "FX TWICE: STAYS, ANY PAGE",
      "HOLD FX: ITS KNOBS AGAIN", "BLACK KEY TWICE: STAYS ON", "TAP IT AGAIN: LET GO"},
+#ifdef M2K_FW
+    {"SAVE", "SAVE: PATTERN ONLY", "GLO + SAVE: BACK TO IT", "HOLD SAVE, OCT+: PROJECT", "GLO + OCT- UNDO",
+     "GLO + OCT+ REDO", 0},
+#else
     {"SAVE", "SAVE: KEEP THE PATTERN", "GLO + SAVE: BACK TO IT", "SAVE HELD: THE PROJECT", "GLO + OCT- UNDO",
      "GLO + OCT+ REDO", 0},
+#endif
     {"CHORDS", "ARP, KNOB 1: MODE POLY", "KNOB 2: HOW MANY VOICES", "THE NEXT TRACKS PLAY IT", "GLO + POLY KEY: ON",
      "GLO + MONO KEY: OFF", "ARP TWICE: CHORD HOLD"},
     {"LIVE", "GLO HELD: WHITE 1-6 MUTE", "WHITE 9-14 SOLO", "WHITE 7 FILL, 8 TAP", "GLO TWICE: IT STAYS",
@@ -4620,7 +4817,19 @@ static void glo_picture(int busy)
 {
     if (ui.sub == GS_HELP) { help_page(); return; }
     const m2k_pattern_t *p = PAT(cur_pat);
-    if (ui.sub == GS_SET) {
+    if (ui.sub == GS_NAME) {
+        const int cell = 26, pad = 8, x = (240 - (7 * cell + 2 * pad)) / 2, y = 94;
+        rframe(x, y, 7 * cell + 2 * pad, 34, 1, 1);
+        for (int i = 0; i < 7; i++) {
+            char c[2] = {p->name[i] ? p->name[i] : ' ', 0};
+            int cx = x + pad + i * cell + cell / 2;
+            if (i == ui.name_pos) rect(cx - cell / 2, y + 4, cell, 25, 1);
+            text_c(&F_L, cx, y + 7, c, i == ui.name_pos ? 0 : 1, 0);
+        }
+        tx_bc(&F_S, 120, 148, "KNOB 1: POSITION", 1);
+        tx_bc(&F_S, 120, 164, "KNOB 2: CHARACTER", 1);
+        tx_bc(&F_S, 120, 180, "KNOB 3: DEL", 1);
+    } else if (ui.sub == GS_SET) {
         char o[16] = {'P', (char)('1' + ui.proj_sel), 0};
         tx_b(&F_L, SX0, 100, o, 1);
         text_fit(SX0, 120 - F_S.base, m2k_project_name(ui.proj_sel), 0, 140, 1);
@@ -4683,6 +4892,16 @@ static void glo_picture(int busy)
         tx_br(&F_S, SX1 - bw - 6, 180, "BPM", 1);
     } else if (ui.sub == GS_PLAY) {
         play_picture(busy);
+    } else if (ui.sub == GS_COLOR) {
+        static const char *const PAIR[4] = {"MONO_1", "MONO_2", "DIGI_2","DIGI_1"};
+        int selected = choice_of(K_PALETTE, store_.set[S_PALETTE]);
+        tx_b(&F_S, SX0 + 4, 80, "MACHINE:", 1);
+        for (int i = 0; i < 4; i++) {
+            int y = 88 + i * 24;
+            int on = i == selected;
+            rect(SX0 + 4, y-1, STW - 8, 19, on);
+            tx_b(&F_S, SX0 + 12, y + 12, PAIR[i], !on);
+        }
     } else if (ui.sub == GS_IN) {
         const int clk = clk_from(), nts = notes_from();
         for (int s = 0; s < 2; s++) {
@@ -4725,29 +4944,59 @@ static void picture(int busy)
         break;
     }
     case PG_FILT: filt_picture(busy, k, fk); break;
-    case PG_FX: fx_picture(busy, k, fk); break;
-    case PG_LFO: lfo_page(k); break;
+    case PG_FX: fx_menu_picture(); break;
+    case PG_LFO: lfo_edit_page(); break;
     case PG_ARP: if (ui.sub) grids_picture(); else arp_picture(k); break;
     case PG_GLO: glo_picture(busy); break;
     default: break;
     }
 }
 
+static void mix_page(void)      /* the fuction that draws the global mixer page */
+{
+    static const char *const LABEL[4] = {"LVL", "PAN", "DSND", "VERB"};
+    const m2k_pattern_t *p = PAT(cur_pat);
+    const int first = ui_tr0();
+    rect(0, 0, 240, 16, 1);
+    char pat_label[4];
+    s_pat(pat_label, cur_pat);
+    tx_b(&F_S, 4, 14, pat_label, 0);
+    for (int k = 0; k < 4; k++) {
+        const int x = 30 + k * 52;
+        tx_bc(&F_S, x + 26, 14, LABEL[k], 0);
+    }
+    for (int row = 0; row < UI_KT; row++) {
+        const int t = first + row, y = 21 + row * 34;
+        char name[3] = {'T', (char)('1' + t), 0};
+        const int selected = t == ui.trk;
+        tx_b(&F_S, SX0 + 2, y + 20, name, 1);
+        for (int k = 0; k < 4; k++) {
+            const int x = 30 + k * 52, v = p->kit[t][MIX_K[k]];
+            const pi_t *pi = pinfo(t, MIX_K[k]);
+            char value[8];
+            const char *unit;
+            fmt(pi, t, v, value, &unit);
+            if (selected) icon(icon_of(pi), pi, x, y - 5, v, v * 256 / 127, value);
+            tx_bc(&F_S, x + 26, selected ? y + 29 : y + 20, value, 1);
+        }
+        if (selected) rect(0, y - 5, 240, 37, 2);
+    }
+    foot();
+}
+
 static void param_page(void)
 {
+    if (ui.page == PG_GLO && ui.sub == GS_MIX) {
+        mix_page();
+        return;
+    }
     picture(info_line());
     strip();
     knobs();
     foot();
 }
 
-/* ---- the splash (2.1 s, then the wipe into HOME, 0.4 s; a key, a button or a knob skips to the wipe). One surface of
- * MONO2K's own shapes in dithered 3D on ink, morphing the whole time, its height eased from each shape into the next
- * (no front, no cut): the wordmark's letters extruded over it, GND-SIN's dome, the wavefolds (DSTR's, folded more to
- * the right), the wave bank as a waterfall (a wave a row, rolling), and back to the letters' relief as the camera,
- * swinging the while, rises over it and the slab narrows to the logotype's band; the light turns with it. The relief
- * resolves into the wordmark, and the type comes in. Drawn front to back with a floating horizon (each pixel once), each strip lit by its slope, the light through the
- * Bayer matrix a byte at a time (T_BMASK). Integer only; about the heaviest page's cost a frame (host/m2k_draw.c) */
+/* ---- the static logo, then the wipe into HOME */
 static inline int logo_bit(const uint8_t *b, int x, int y) { return (b[y * ((LOGO_W + 7) >> 3) + (x >> 3)] >> (7 - (x & 7))) & 1; }
 
 /* t through [t0, t1] eased (3s^2 - 2s^3), Q8 */
@@ -4838,103 +5087,23 @@ static void slab_span(int32_t a, int32_t d, int32_t lim, int *lo, int *hi)
 #ifndef MORPH_CUT
 #define MORPH_CUT 64                    /* (of 256: the rows a morph's middle gives up) */
 #endif
-static void slab(int t, int fade)
-{
-    /* the turn and the camera's elevation (Q14 sine and cosine): one swing, 30 degrees to -16 and home to 0 as it rises
-     * over the relief; the slab's half depth; the light's direction, turning with them */
-    int fold = ease8(t, 1150, 1700);
-    int yaw = (30 * 256 - 46 * ease8(t, 0, 1350)) * (256 - fold) >> 8;          /* Q8 degrees */
-    int elev = 38 * 256 + 6 * ease8(t, 0, 1150) + 46 * fold;
-    int la = ease8(t, 0, 1700);                                                 /* the light from the left, to the front */
-    const int LX = 20 - (8 * la >> 8), LZ = 8 + (10 * la >> 8);
-    uint32_t ay = (uint32_t)((int32_t)yaw * 46603), ae = (uint32_t)((int32_t)elev * 46603);   /* (2^32 / 360 / 256) */
-    int32_t sy = sinp(ay) >> 1, cy = sinp(ay + 0x40000000u) >> 1, se = sinp(ae) >> 1, ce = sinp(ae + 0x40000000u) >> 1;
-    const int32_t PU = 116 << 8, PQ = (116 << 8) - (98 << 8) * fold / 256;
-    slab_t sp;
-    /* the morphs: the wordmark, the waves, the dome, the folds, the wordmark again, each into the next from MS[k] to
-     * ME[k] ms (eased), a short hold between (the shapes keep moving: the waves' roll, the breath, the folds' travel) */
-    static const int16_t MS[4] = {120, 540, 920, 1300}, ME[4] = {440, 840, 1220, 1700};
-    static const uint8_t SHAPE[5] = {4, 2, 0, 1, 3};   /* (the waves and the folds never blended: the dearest pair) */
-    int k = 0;
-    while (k < 3 && t >= MS[k + 1]) k++;
-    sp.a = SHAPE[k];
-    sp.b = SHAPE[k + 1];
-    sp.w = ease8(t, MS[k], ME[k]);
-    if (sp.w < 12) sp.w = 0;                            /* (a morph's first and last 5 %: one shape, a sample cheaper) */
-    if (sp.w > 244) { sp.a = sp.b; sp.w = 0; }
-    const int ww = (sp.a == 2 ? 256 - sp.w : 0) + (sp.b == 2 && sp.a != 2 ? sp.w : 0);   /* the wave bank's share */
-    const int wv = ww > 128 ? (ww - 128) * 2 : 0;      /* its lines: only while it is most of the surface (they are dear
-                                                        * drawn down a tall dome) */
-    sp.breath = 72 + (sinp((uint32_t)t * 2900000u) >> 11);
-    sp.fph = 0u - (uint32_t)t * 7000000u;                               /* (unsigned: the phase wraps) */
-    sp.wrow = t << 2;                                                    /* (16 waves a second) */
-    /* the rows, front first: fewer as the slab narrows into the logotype's band (a pixel apart at the end), and a
-     * quarter fewer while a morph works out two shapes a sample (the FM-1's budget), eased in over its first 6 % */
-    const int act = sp.w ? CLAMP(12 * (sp.w < 128 ? sp.w : 256 - sp.w), 0, 256) : 0, nr0 = 24 + 14 * (PQ - (18 << 8)) / (98 << 8);   /* (act 0..256) */
-    const int NR = nr0 - ((nr0 * act * MORPH_CUT) >> 16), T = 12 * ce >> 14, yc = 128 - 8 * fold / 256;
-    uint8_t hz[M2K_W / 2];
-    int16_t hp[M2K_W / 2];
-    m_set(hz, 0xFF, sizeof hz);
-    for (int r = 0; r < NR; r++) {
-        int32_t z = -PQ + 2 * PQ * r / (NR - 1);                       /* Q8 */
-        int32_t k12 = (360 << 12) / (360 + ((z * ce) >> 22));          /* the perspective: 360 px off */
-        int32_t dx = (1 << 20) / k12;                                  /* Q8 plane px a screen px */
-        int32_t x0 = -120 * dx;
-        int32_t u0 = (x0 * cy - z * sy) >> 14, q0 = (x0 * sy + z * cy) >> 14;
-        int32_t du = (2 * dx * cy) >> 14, dq = (2 * dx * sy) >> 14;
-        int32_t zs = (z * se) >> 14;
-        int32_t rx = (1 << 16) / (2 * dx), rz = (1 << 16) / (2 * PQ / (NR - 1) + 1);
-        int lo = 0, hi = M2K_W / 2 - 1;
-        slab_span(u0, du, PU, &lo, &hi);
-        slab_span(q0, dq, PQ, &lo, &hi);
-        int32_t hl = 0, u = u0 + lo * du, q = q0 + lo * dq;
-        int in = 0, yl = 0x7FFF;
-        for (int c = lo; c <= hi; c++, u += du, q += dq) {
-            int32_t h = slab_h(u, q, &sp), hpc = hp[c], hlc = hl;
-            int y = yc - (int)(((zs + ((h * ce) >> 14)) * k12) >> 20), x = c * 2, first = hz[c] == 0xFF, was = in;
-            hl = h;
-            in = 1;
-            hp[c] = (int16_t)h;                                         /* (+-60 px, Q8: a halfword) */
-            int ly = yl == 0x7FFF ? y : yl;                             /* (the crest a column before) */
-            yl = y;
-            if (first) {                                                /* the slab's edge: its side, down T */
-                slab_run(x, y, y + T, (8 * fade) >> 8, 0, 0);
-                hz[c] = (uint8_t)CLAMP(y, 0, 239);
-                continue;
-            }
-            if (y >= hz[c]) continue;                                   /* behind what is drawn */
-            /* the slope across (rising to the right faces the light, from the left) and away (facing the viewer),
-             * through a soft knee (tanh: T_SAT); the waterfall's strips dark under their lit crests */
-            int32_t gx = was ? ((h - hlc) * rx) >> 8 : 0, gz = ((h - hpc) * rz) >> 8;
-            int32_t lt = (T_SAT[CLAMP(((gz * LZ + gx * LX) >> 7) + 128, 0, 256)] * 42) >> 15;   /* 42 tanh(x / 4096) */
-            int l = ((14 + lt) * (256 - ww * 7 / 8) >> 8) * fade >> 8, wl = (wv * fade) >> 10;   /* (the lines: 64 at full) */
-            if (wl) {                                                   /* the waterfall's lines, joined where seen */
-                if (ly < y) slab_run(x, ly, y - 1, wl, 0, 0);
-                slab_run(x, y, hz[c] - 1, l, (ly > y ? ly - y : 0) + 1, wl);
-            } else slab_run(x, y, hz[c] - 1, l, 0, 0);
-            hz[c] = (uint8_t)(y < 0 ? 0 : y);
-        }
-    }
-}
 
-/* the boot logotype resolved, white on ink: its outline paper, inside a Bayer dither from sparse to solid left to
- * right, drifting slowly (sines out of step); through the matrix at level `in` (another phase of it) over what is
- * there. A screen byte at a time: the logotype's 232 columns from x 4, half a byte off */
-static void wordmark(int t, int in)
+/* the MONO2K logotype, white on ink, with its fixed Bayer-dithered fill not used anymore*/
+static void wordmark(void)
 {
     const int y0 = 120 - LOGO_H / 2, BPR = (LOGO_W + 7) >> 3;
     uint8_t dm[ROWB];
     for (int i = 0; i < ROWB; i++) {                                    /* the density about each byte's middle */
         int x = CLAMP(8 * i, 0, LOGO_W - 1);
-        int32_t a = sinp((uint32_t)x * 41700000u + (uint32_t)t * 321000u) >> 8;
-        int32_t b2 = sinp((uint32_t)x * 11600000u - (uint32_t)t * 212000u) >> 8;
+        int32_t a = sinp((uint32_t)x * 41700000u) >> 8;
+        int32_t b2 = sinp((uint32_t)x * 11600000u) >> 8;
         dm[i] = (uint8_t)CLAMP(26 + LOGO_DENS[x] * 5 / 8 + ((a * b2 * 7) >> 14), 0, 64);   /* (fuller, on ink) */
     }
     for (int y = 0; y < LOGO_H; y++) {
         int sy = y0 + y;
         const uint8_t *lb = LOGO_BITS + y * BPR, *le = LOGO_EDGE + y * BPR;
         uint8_t *o = &fb[sy * ROWB];
-        const uint8_t inm = T_BMASK[in][(sy + 3) & 7];
+        const uint8_t inm = T_BMASK[64][(sy + 3) & 7];
         for (int i = 0; i < ROWB; i++) {
             unsigned bits = (((i ? lb[i - 1] : 0u) << 4) | (i < BPR ? lb[i] >> 4 : 0u)) & 0xFFu;
             unsigned edge = (((i ? le[i - 1] : 0u) << 4) | (i < BPR ? le[i] >> 4 : 0u)) & 0xFFu;
@@ -4944,29 +5113,56 @@ static void wordmark(int t, int in)
     }
 }
 
-static void splash(int t)
+static void splash(void)
 {
-    m_set(fb, 0xFF, sizeof fb);                                         /* ink */
-    int fade = ease8(t, 0, 320) * (256 - ease8(t, 1820, 1960)) >> 8;   /* (the relief fades as the wordmark comes) */
-    if (t < 1960) slab(t, fade);
-    if (t >= 1640) wordmark(t, ease8(t, 1640, 1880) >> 2);    /* (the relief dissolves into it: no cut) */
-    /* the type comes in */
-    if (t >= 1760) {
-        static const char sub[] = "SIX MONO MACHINES";
-        int n = CLAMP((t - 1760) / 14, 0, (int)sizeof sub - 1);
-        char o[24];
-        m_cpy(o, sub, (uint32_t)n);
-        o[n] = 0;
-        text(&F_S, 4, 120 + LOGO_H / 2 + 12, o, TX_PAPER, 2);
-    }
-    if (t >= 1880) {
-        text(&F_S, 4, 6, "FM-1", TX_PAPER, 0);
-        if (M2K_VER[0]) text_r(&F_S, 236, 6, "V" M2K_VER, TX_PAPER, 0);
-        text(&F_S, 4, 222, "LOFI 2000", TX_PAPER, 0);
-        text_r(&F_S, 236, 222, "6 X 64", TX_PAPER, 0);
-    }
+    const int start_x = 30;
+    const int start_y = 50;
+    cls();
+    m_set(fb, 0xFF, sizeof fb);
+
+    const uint8_t drawing[8][14] = {
+        {0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0},
+        {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0},
+        {1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1}
+    };
+
+    for (int y = 0; y < 8; y++)
+        for (int x = 0; x < 14; x++)
+            if (drawing[y][x])
+                disc(start_x + x * 6 + 2, start_y + y * 6+ 2, 2, 0);
+                // rect(start_x + x * 5, start_y + y * 5, 3, 3, 0);
+
+    const char *title = "MONOMA 26";
+    int tracking;
+    const m2k_font_t *title_font = fit_font(&F_L, &title, 0, 150, &tracking);
+    int titre_w = text_w(&F_L, title, 0), x = (M2K_W - titre_w) / 2;
+    if (title_font) text(title_font, x, 110, title, 0, tracking);
+
+    char label[48];
+    char *end = s_cpy(label, "Version ");
+    end = s_cpy(end, M2K_VER[0] ? M2K_VER : "0.0");
+    s_cpy(end, " by AEL 11-2026");
+    int label_w = text_w(&F_S, label, 0);
+    x = (M2K_W - label_w) / 2;
+    rfill(x - 3, 160 - F_S.base - 2, label_w + 6, F_S.base + 4, 0);
+    key_tag(x, 160, label);
 }
 
+static void splash_wordmark(void)
+{
+    cls();
+    m_set(fb, 0xFF, sizeof fb);
+    wordmark();
+    const char *title = "based on ";
+    text(&F_S, (M2K_W - text_w(&F_S, title, 0)) / 2, 20, title, 0, 0);
+    const char *author = "by InigoHernandez";
+    text(&F_S, (M2K_W - text_w(&F_S, author, 0)) / 2, 200, author, 0, 0);
+}
 /* out of the splash into HOME: a dithered front sweeps down and across (the old screen through the Bayer matrix as
  * it passes), the rows at the front slipping a byte; p 0..256 */
 static void wipe(int p)
@@ -5046,13 +5242,12 @@ static const char *latch_title(int b) { return ui.latch == b + 1 ? "LATCHED" : 0
  * between), the solo keys solid while held, FILL solid while one is queued */
 static void white_keys(int x, int b)
 {
-    const m2k_pattern_t *p = PAT(cur_pat);
     const int fast = (ui.now >> 7) & 1, ky = b + 4;
     for (int i = 0; i < 15; i++) {
         int bx = x + i * 12, on = 0, dot = 0;
         if (i < UI_KT) {
             const int m = 1 << i;
-            int muted = p->mute & m, solo = sq.solo;
+            int muted = mute_effective() & m, solo = sq.solo;
             if (fast && (sq.mq_m & m)) muted = sq.mq_v & m;
             if (fast && (sq.sq_m & m)) solo = (solo & ~m) | (sq.sq_v & m);
             if (fast && (sq.solo_rel & m)) solo |= m;
@@ -5106,7 +5301,10 @@ static void hold_help(void)
     for (int i = 0; i < 16; i++) {
         int n = ui.pbank * 16 + i, cx = P_X + P_IN + 4 + (i & 3) * 56, cb = b + (i >> 2) * P_ROW;
         if (n >= M2K_PATTERNS) continue;
-        int on = n == cur_pat, picked = ui.pick[n >> 3] >> (n & 7) & 1, blank = name_is(pat_name(n), "INIT");
+        int on = n == cur_pat;
+        int picked = (ui.pick[n >> 3] >> (n & 7) & 1) ||
+                     (lat && (sq.chain_on || sq.chain_build) && (ui.home_chain_pick[n >> 3] >> (n & 7) & 1));
+        int blank = name_is(pat_name(n), "INIT");
         char num[8];
         s_pat(num, n);
         const m2k_font_t *ft = blank ? &F_S : &F_S;
@@ -5114,7 +5312,8 @@ static void hold_help(void)
         if (picked) rect(cx + w + 6, cb - 6, 4, 4, 1);
     }
     if (lat) {
-        tx_b(&F_S, P_X + P_IN, 172, "AGAIN: AT ONCE", 1);
+        text_fit(P_X + P_IN, 156 - F_S.base, "HOLD + PRESS", 0, P_W - 2 * P_IN, 1);
+        tx_b(&F_S, P_X + P_IN, 172, "F#4-F#5: MUTE T1-6", 1);
         static const char *const H[2] = {"HOME", "LET GO"};
         hints(P_X + P_IN + 3, P_FB, SX1 - P_IN, H, 1);
         return;
@@ -5253,7 +5452,6 @@ static void ring_draw(void)
 static void ask_draw(void)
 {
     if (!ask.kind) return;
-    if (ui.now - (ask.t & ~1u) > 8000) { ask.kind = ASK_NONE; return; }
     const int x = 24, y = 96, w = 192;
     char t[24];
     s_cpy(s_cpy(t, ask.a), " ?");
@@ -5314,7 +5512,7 @@ static const uint8_t *present(void)
 
 void m2k_render_ui_tick(void);
 
-const uint8_t *m2k_frame(uint32_t ms)
+void m2k_ui_tick(uint32_t ms)
 {
     uint32_t dt = ui.now ? ms - ui.now : 16;
     ui.fdt = (uint16_t)(dt > 1000u ? 1000u : dt);   /* (the motions by the time gone, not the frames drawn) */
@@ -5386,15 +5584,38 @@ const uint8_t *m2k_frame(uint32_t ms)
     if (ui.save_t0 && ui.btn[B_SAVE] && !ui.save_fired && ms - ui.save_t0 >= 700) {
         int slot = ui.page == PG_GLO && ui.sub == GS_SET ? ui.proj_sel : cur_proj;
         ui.save_fired = 1;
+#ifdef M2K_FW
+        char o[16] = {'P', (char)('1' + slot), ' ', 0};
+        s_cpy(o + 3, m2k_project_name(slot));
+        ask_open(ASK_PROJ_SAVE, "SAVE PROJECT", o);
+        ask.proj = (uint8_t)slot;
+#else
         char o[16] = {'P', (char)('1' + slot), ' ', 0};
         s_cpy(o + 3, "SAVED");
         if (project_save(slot)) { toast("PROJECT", o); dirty = 1; ui.save_t = ms | 1u; }
         else toast("PROJECT FULL", "NOT SAVED");
+#endif
     }
+    if (ask.kind && ms - (ask.t & ~1u) > 8000) ask.kind = ASK_NONE;
+    ring_tick();
+    if (ui.in_trans && ms - ui.trans_t >= ui.trans_len) {
+        ui.in_trans = 0;
+        ui.trans_wipe = 0;
+    }
+}
 
+int m2k_home_static(void)
+{
+    return ui.splashed && ui.page == PG_HOME && sq.playing && store_.set[S_VIEW] >= 64;
+}
+
+const uint8_t *m2k_frame(uint32_t ms)
+{
+    m2k_ui_tick(ms);
     uint32_t bt = ms - ui.boot_t0;
     if (bt < ui.splash_end) {
-        splash((int)bt);
+        if (bt < SPLASH_FIRST_MS) splash();
+        else splash_wordmark();
         m_cpy(fb_out, fb, sizeof fb_out);
         return present();
     }
@@ -5410,15 +5631,13 @@ const uint8_t *m2k_frame(uint32_t ms)
     seq_help();
     lay_help();
     card_draw();
-    ring_tick();
     ring_draw();
     ask_draw();
     overlays();
 
     if (ui.in_trans) {
         uint32_t a = ms - ui.trans_t;
-        if (a >= ui.trans_len) { ui.in_trans = 0; ui.trans_wipe = 0; m_cpy(fb_out, fb, sizeof fb_out); }
-        else if (ui.trans_wipe) wipe((int)(a * 256 / ui.trans_len));
+        if (ui.trans_wipe) wipe((int)(a * 256 / ui.trans_len));
         else cyber((int)(a * 256 / ui.trans_len), ui.glitch_seed ^ ui.trans_t, ui.trans_down);
     } else {
         m_cpy(fb_out, fb, sizeof fb_out);
@@ -5435,20 +5654,19 @@ const uint8_t *m2k_leds(void)
     int ps = sq.playing ? play_step() : -1, tp = sq.playing ? track_pos(ui.trk) : -1;   /* the pattern's, the track's */
     int blink = (ui.now >> 8) & 1, fast = (ui.now >> 7) & 1;
     /* a layer's keys answer (on the FM-1 a key is lit from 64): GLO the mutes (lit heard), fill, the beat, the solos;
-     * PERFORM the effects on; SEQ its eight tools; HOME the bank's patterns (lit used, the open one winking, the
-     * queued blinking) and the banks */
+     * PERFORM the effects on; SEQ its eight tools; HOME the open, queued and picked patterns, and the banks */
     int lay = held(B_GLO) ? 1 : perf_layer() ? 2 : seq_layer() ? 3 : held(B_HOME) ? 4 : 0;
     for (int k = 0; lay && k < M2K_KEYS; k++) {
         int w = ui.kw[k], b = ui.kb[k], v = 0;
         if (lay == 1 && w >= 0) {
             if (w < UI_KT) {               /* (a mute waiting for the bar: blinking) */
-                int on = !((p->mute >> w) & 1), heard = on && (!sq.solo || ((sq.solo >> w) & 1));
+                int on = !((mute_effective() >> w) & 1), heard = on && (!sq.solo || ((sq.solo >> w) & 1));
                 v = (sq.mq_m >> w) & 1 ? (fast ? 255 : 0) : !on ? 0 : !heard ? 40 : ui.now - ui.flash_t[w] < 80 ? 255 : 200;
             } else if (w == 6) v = sq.fill_next ? (fast ? 255 : 40) : 16;
             else if (w == 7) v = ps >= 0 ? ((ps & 3) == 0 ? 255 : 16) : 16;
             else if (w >= 8 && w < 8 + UI_KT)
                 v = ((sq.sq_m | sq.solo_rel) >> (w - 8)) & 1 ? (fast ? 255 : 0) : (sq.solo >> (w - 8)) & 1 ? 255 : 16;
-            else if (w == 14) v = mute_pending() ? (fast ? 255 : 16) : p->mute || sq.solo ? 90 : 16;
+            else if (w == 14) v = mute_pending() ? (fast ? 255 : 16) : mute_effective() || sq.solo ? 90 : 16;
         } else if (lay == 1 && (b == BK_MONO || b == BK_POLY)) {
             v = (pv.nv[ui.trk] > 1) == (b == BK_POLY) ? 255 : 16;   /* (the one the track in view is: POLY or MONO) */
         } else if (lay == 2) {         /* (90: another bank's, held or latched; bank C's empty keys dark; the white keys
@@ -5467,9 +5685,15 @@ const uint8_t *m2k_leds(void)
                 int n = ui.pbank * 16 + w;
                 if (n == cur_pat) v = (ui.now & 1023) < 900 ? 255 : 0;
                 else if (sq.playing && sq.queued == n) v = blink ? 255 : 0;
-                else if (ui.pick[n >> 3] >> (n & 7) & 1) v = 200;
-                else v = name_is(pat_name(n), "INIT") ? 0 : 90;
+                else if ((ui.pick[n >> 3] >> (n & 7) & 1) ||
+                         (ui.latch == B_HOME + 1 && (sq.chain_on || sq.chain_build) &&
+                          (ui.home_chain_pick[n >> 3] >> (n & 7) & 1))) v = 200;
+                else v = 0;
             } else if (b >= 0 && b < M2K_BANKS) v = b == ui.pbank ? 255 : b == cur_pat / 16 ? 90 : 16;
+            else if (ui.latch == B_HOME + 1 && b >= 5) {
+                const int t = pv.lead[b - 5], m = 1 << t;
+                v = (sq.mq_m & m) ? (fast ? 255 : 16) : (mute_effective() & m) ? 255 : 16;
+            }
         }
         L[k] = (uint8_t)v;
     }
@@ -5490,7 +5714,7 @@ const uint8_t *m2k_leds(void)
             } else if (b < 10) {
                 v = b - 6 == ui.spage ? 255 : (tp >= 0 && tp / 16 == b - 6) ? 90 : 16;
             } else {
-                v = (sq.mq_m >> ui.trk) & 1 ? (((ui.now >> 7) & 1) ? 255 : 16) : (p->mute >> ui.trk) & 1 ? 255 : 16;
+                v = (sq.mq_m >> ui.trk) & 1 ? (((ui.now >> 7) & 1) ? 255 : 16) : (mute_effective() >> ui.trk) & 1 ? 255 : 16;
             }
         } else {
             int note = 53 + k + 12 * ui.oct[ui.trk];
@@ -5500,21 +5724,32 @@ const uint8_t *m2k_leds(void)
         L[k] = (uint8_t)v;
     }
     uint8_t *B = L + M2K_KEYS;
-    B[B_FX] = ui.page == PG_FX ? 255 : 0;
-    B[B_SEL] = ui.page == PG_FILT ? 255 : 0;
-    B[B_ENV] = ui.page == PG_AMP ? 255 : 0;
-    B[B_LFO] = ui.link ? (blink ? 255 : 0) : ui.page == PG_LFO ? 255 : 0;
-    B[B_EDIT] = ui.page == PG_SYN ? 255 : 0;
-    B[B_GLO] = ui.page == PG_GLO ? 255 : 0;
-    B[B_HOME] = ui.page == PG_HOME ? 255 : 0;
-    B[B_ARP] = sq.arp_hold[ui.trk] ? (blink ? 255 : 90) : ui.page == PG_ARP ? 255 : 0;   /* HOLD: it pulses */
-    B[B_SAVE] = ui.save_t && ui.now - ui.save_t < 300 ? 255 : 0;
-    B[B_SEQ] = ui.grid ? 255 : 0;
-    B[B_PLAY] = sq.playing ? ((play_step() & 3) == 0 ? 255 : 70) : sq.ready && blink ? 255 : 0;   /* Ready: blinks */
-    B[B_REC] = sq.rec ? 255 : 0;
+    const uint8_t soft = store_.set[S_BTN_LED];
+    for (int b = 0; b < B_COUNT; b++) B[b] = soft;
+    B[B_FX] = ui.page == PG_FX ? 255 : soft;
+    B[B_SEL] = ui.page == PG_FILT ? 255 : soft;
+    B[B_ENV] = ui.page == PG_AMP ? 255 : soft;
+    B[B_LFO] = ui.page == PG_LFO ? 255 : ui.link ? (blink ? 255 : soft) : soft;
+    B[B_EDIT] = ui.page == PG_SYN ? 255 : soft;
+    B[B_GLO] = ui.page == PG_GLO ? 255 : soft;
+    B[B_HOME] = ui.page == PG_HOME ? 255 : soft;
+    B[B_ARP] = ui.page == PG_ARP ? 255 : sq.arp_hold[ui.trk] ? (blink ? 255 : 90) : soft;   /* HOLD: it pulses */
+    B[B_SAVE] = ui.save_t && ui.now - ui.save_t < 300 ? 255 : soft;
+    B[B_SEQ] = ui.grid ? 255 : soft;
+    B[B_PLAY] = sq.playing ? 255 : sq.ready && blink ? 255 : soft;   /* Ready: blinks */
+    B[B_REC] = sq.rec ? 255 : soft;
     const int pown = lay == 2 && perf_own();
-    B[B_OCTD] = pown ? (ui.pfb != 1 ? 255 : 24) : ui.oct[ui.trk] < 0 ? 200 : 0;   /* PERFORM: A OCT- lit, B OCT+, C both */
-    B[B_OCTU] = pown ? (ui.pfb ? 255 : 24) : ui.oct[ui.trk] > 0 ? 200 : 0;
-    if (ui.latch) B[ui.latch - 1] = blink ? 255 : 0;   /* a latched layer's button blinks */
+    B[B_OCTD] = pown ? (ui.pfb != 1 ? 255 : soft) : ui.oct[ui.trk] < 0 ? 255 : soft;
+    B[B_OCTU] = pown ? (ui.pfb ? 255 : soft) : ui.oct[ui.trk] > 0 ? 255 : soft;
+    if (ui.latch) {
+        const int b = ui.latch - 1;
+        const int selected = (b == B_FX && ui.page == PG_FX) || (b == B_SEL && ui.page == PG_FILT) ||
+                             (b == B_ENV && ui.page == PG_AMP) || (b == B_LFO && ui.page == PG_LFO) ||
+                             (b == B_EDIT && ui.page == PG_SYN) || (b == B_GLO && ui.page == PG_GLO) ||
+                             (b == B_HOME && ui.page == PG_HOME) || (b == B_ARP && ui.page == PG_ARP) ||
+                             (b == B_SEQ && ui.grid);
+        if (!selected) B[b] = blink ? 255 : soft;   /* a latched layer's button blinks */
+    }
+    for (int b = 0; b < B_COUNT; b++) if (ui.btn[b]) B[b] = 255;
     return L;
 }

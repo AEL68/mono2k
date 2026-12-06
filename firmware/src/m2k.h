@@ -155,9 +155,10 @@ typedef struct {
 /* the masks of tracks (the mutes, the solos, the second core's share) are bytes; a lock's track is a byte, 0xFF free */
 _Static_assert(M2K_TRACKS <= 8, "a byte a mask of the tracks");
 
-/* settings: the instrument's, not a pattern's; saved with the store. 0..127 */
-/* S_SCREEN: below 64 light (ink on paper), from 64 dark (the negative). GLO > MIDI: S_MCH track 1's channel (the
- * others on the ones after it; (v * 16) >> 7), S_SYNI where the clock in comes from (OFF USB TRS BOTH, m2k_seq.c's
+/* settings: the instrument's, not a pattern's; saved with the store. 0..127, except S_BTN_LED (0..255) */
+/* S_SCREEN: below 64 light (ink on paper), from 64 dark (the negative), GLO > COLOR, KNOB 3. GLO > MIDI: S_MCH
+ * track 1's channel (the others on the ones after it; (v * 16) >> 7), S_SYNI where the clock in comes from
+ * (OFF USB TRS BOTH, m2k_seq.c's
  * syin_choice: an old OFF stays OFF, an old ON is BOTH), S_SYNO the clock out, S_NOTO the notes out (from 64 on).
  * GLO > IN: S_NTIN where notes and CCs come from (BOTH USB TRS OFF, (v * 4) >> 7: an old store's 0 is BOTH), S_THRU
  * the TRS jack's MIDI out over USB (from 64 on). GLO > PLAY: S_MUTQ when a mute made while playing comes: at the next
@@ -165,8 +166,16 @@ _Static_assert(M2K_TRACKS <= 8, "a byte a mask of the tracks");
  * GLO > PLAY where SET has projects): below 64 CALM (the default, an old store's 0: pages and values cut clean, no
  * glitch on an action), from 64 GLITCH (the transitions, the glitches and the values' slip). S_REST (GLO > PLAY, the
  * FM-1's CPU guard): which track rests when one must, (v * 8) >> 7: AUTO (the default, an old store's 0), T1..T6
- * that one first, NONE never */
-enum { S_SCREEN, S_MCH, S_SYNI, S_SYNO, S_NOTO, S_NTIN, S_THRU, S_MUTQ, S_MOTN, S_REST, S_COUNT = 16 };
+ * that one first, NONE never. S_PALETTE (GLO > COLOR, the FM-1's panel): ink/paper pair, 0..3; S_BTN_LED is the
+ * idle button LED level, 0..255, initially 64; S_BTN_LED_INIT distinguishes old stores' reserved zero from a chosen
+ * level. S_GMUTE (GLO > PLAY) holds the shared 8/6-track mute mask; S_MUTM chooses PAT (each pattern's
+ * own mute field) or GLO (S_GMUTE). S_VIEW (FM-1, GLO > PLAY) chooses a dynamic or static HOME display while playing
+ * (DYN by default). These use reserved setting bytes so old stores keep their layout */
+enum {
+    S_SCREEN, S_MCH, S_SYNI, S_SYNO, S_NOTO, S_NTIN, S_THRU, S_MUTQ, S_MOTN, S_REST, S_PALETTE,
+    S_BTN_LED, S_BTN_LED_INIT, S_GMUTE, S_MUTM, S_VIEW, S_COUNT = 16
+};
+#define M2K_BTN_LED_DEFAULT 64u
 /* where a message came in (m2k_midi_from): the FM-1's USB or its TRS jack */
 enum { M2K_USB, M2K_TRS };
 
@@ -178,11 +187,14 @@ void m2k_button(int b, int down);
 void m2k_encoder(int e, int delta);
 void m2k_midi(int status, int d1, int d2);          /* as from USB (the browser's, the host's) */
 void m2k_midi_from(int src, int status, int d1, int d2);   /* src M2K_USB or M2K_TRS: GLO > MIDI and IN pick by it */
+int m2k_setting_get(int i);
 const uint8_t *m2k_frame(uint32_t ms);              /* draws the screen: 240 x 240, 1 bit, MSB first, 1 = ink */
+void m2k_ui_tick(uint32_t ms);                      /* advances timed UI state without drawing a frame */
 const uint8_t *m2k_leds(void);                      /* 27 key LEDs then 14 button LEDs, 0..255 */
 /* the store: everything the instrument keeps (settings, working patterns, projects) as one blob */
 uint8_t *m2k_store_buf(int *max);                   /* the buffer the blob is packed into, or written to before unpack */
 int m2k_store_pack(void);                           /* packs it; returns its length */
+int m2k_store_pack_committed(void);                 /* packs the current project's saved image, not live pattern edits */
 int m2k_store_unpack(int len);                      /* reads a blob written into the buffer; 0: refused whole, state kept */
 int m2k_store_pack_as(int patterns, int projects);  /* packs it for an instrument keeping fewer (the FM-1: 16, 1) */
 int m2k_proj_export(int slot);                      /* a project as a file, into the buffer; returns its length */
@@ -194,7 +206,7 @@ int m2k_fw_store_get(uint32_t off, uint8_t *p, uint32_t n);         /* 0: read *
 void m2k_project(int slot, int save);               /* load (0) or save (1) a project */
 const char *m2k_project_name(int slot);
 int m2k_project_current(void);
-int m2k_dirty(void);                                /* 1 when SAVE asked for the store to be written */
+int m2k_dirty(void);                                /* 1 after an explicit SAVE action asked for a flash write */
 /* MIDI out (GLO > MIDI: the clock, start and stop; each track's notes): the next message due once the sound has
  * been played up to sample PLAYED (m2k_samples counts the samples rendered since init): its length, 0 for none */
 int m2k_midi_out(uint8_t msg[3], uint32_t played);
@@ -209,6 +221,9 @@ extern void (*m2k_par_end)(void);                              /* 1 while the se
  * audio interrupt found the ring empty). GLO > PLAY shows them (a dash where none came: the browser, the host); a short
  * one more says CPU FULL, at most every few seconds */
 void m2k_cpu(int core1_pct, int core2_pct, int shorts);
+int m2k_glo_page_active(void);                    /* the FM-1's battery indicator is shown only on GLO */
+int m2k_home_static(void);                        /* the FM-1 can pause HOME redraws while playing */
+void m2k_battery(int adc);                         /* FM-1 battery-divider reading, 10-bit SARADC; -1 hides it */
 /* the platform's CPU guard (the FM-1's), called before each render with the render's load (its time followed over ~8
  * renders, % of its real time), the blocks rendered ahead of the audio interrupt (AHEAD of RING) and the times the
  * interrupt found them gone since power-on (SHORTS). When the sound is about to run short and the render is the

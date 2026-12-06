@@ -3,9 +3,9 @@
  * of 16 patterns. The working patterns live unpacked in RAM (PAT(i); on the FM-1 two at a time, the others packed in
  * the working image); the saved projects are packed images: each pattern as a blob of its sounds, its trigs only and
  * its locks only, so a typical one is 0.5-1 KB, and a blank (INIT) one nothing.
- *   SAVE          the current pattern's reload point (into the open project's image)
+ *   SAVE          commit the current pattern (into the open project's image)
  *   GLO + SAVE    reload: the current pattern back to that point
- *   hold SAVE     the whole project
+ *   hold SAVE     the whole project (the FM-1 asks for OCT+ confirmation)
  * The images live in RAM; the store (them, the working patterns, the settings) is one stream, into a buffer on the
  * computer (host, browser) and into the flash on the FM-1 (m2k_fw_store_put / _get), never whole in its RAM. */
 
@@ -717,6 +717,7 @@ static void undo_forget(void);                   /* (m2k_ui.c) the undo's copy i
 static void project_load(int slot)
 {
     seq_play(0);
+    seq_chain_cancel();
     undo_forget();
     img_unpack_all(&proj[slot]);
     cur_proj = slot;
@@ -725,10 +726,6 @@ static void project_load(int slot)
     work_reset_current();
     keys_home();
 }
-
-/* the settings are the store's too: one turned is saved once it has stood a while (a knob turned is many detents) */
-static uint32_t set_at;                          /* the sample of the last change */
-static uint8_t set_wait;                         /* 1: one waits to be saved */
 
 /* the factory: project 1 is DEMO (bank A the demos, the rest blank), projects 2-4 blank */
 static void projects_factory(void)
@@ -742,7 +739,6 @@ static void projects_factory(void)
     for (int i = FACTORY_DEMOS; i < M2K_PATTERNS; i++) pattern_init_blank(PAT(i));
     sounds_factory();
     img_pack_all(&proj[0], "DEMO");
-    set_wait = 0;
     for (int k = 1; k < M2K_PROJECTS; k++) {     /* the blank projects: every pattern INIT */
         char nm[8] = {'P', (char)('1' + k), 0};
         img_clear(&proj[k], nm);
@@ -751,8 +747,8 @@ static void projects_factory(void)
 }
 
 /* ---------------------------------------------------------------------------------------------- the store */
-/* everything the instrument keeps, as one blob for the platform to save: the settings, the working patterns,
- * the four projects. "M2K2", version, open project; then images as (name, used, len[], data). */
+/* everything the instrument keeps, as one blob for the platform to save: settings, working patterns and projects.
+ * The FM-1 writes a committed image as its working image; other builds pack their live working image. */
 
 #define STORE_MAX (16 + S_COUNT + (M2K_PROJECTS + 1) * (12 + 2 * M2K_PATTERNS + IMG_DATA) + 6 + (SND_REC + 2) * M2K_SOUNDS + \
                    2 + 3 * M2K_SOUNDS)
@@ -1000,7 +996,7 @@ static void refresh_demos(m2k_img_t *im, int rev)
  * each slot; 'C' and 'R' so for their categories and notes). n and k as this build keeps them, or fewer (the browser
  * writing a store for the FM-1): an open project past k goes first, as the open one. (4 is the same, its sounds' sends
  * on pattern format 16's laws; 3 its amp and LFOs on format 15's too) */
-static int store_pack_nk(int n, int k)
+static int store_pack_nk(int n, int k, const m2k_img_t *committed)
 {
     uint8_t h[10] = {'M', '2', 'K', '2', 5, (uint8_t)cur_proj, (uint8_t)cur_pat, FACTORY_REV, (uint8_t)n, (uint8_t)k};
     if (cur_proj >= k) h[5] = 0;
@@ -1009,8 +1005,11 @@ static int store_pack_nk(int n, int k)
     st_bad = 0;
     st_put(h, 10);
     st_put(store_.set, S_COUNT);
-    if (!img_pack_work("WORK")) return 0;
-    ser_img(&work_img, n);
+    if (committed) ser_img(committed, n);
+    else {
+        if (!img_pack_work("WORK")) return 0;
+        ser_img(&work_img, n);
+    }
     for (int i = 0; i < k; i++) ser_img(&proj[i == 0 && cur_proj >= k ? cur_proj : i < M2K_PROJECTS ? i : 0], n);
     uint8_t sh[2] = {'S', M2K_SOUNDS};
     st_put(sh, 2);
@@ -1029,12 +1028,17 @@ static int store_pack_nk(int n, int k)
     return st_bad ? 0 : (int)st_at;
 }
 
-int m2k_store_pack(void) { return store_pack_nk(M2K_PATTERNS, M2K_PROJECTS); }
+int m2k_store_pack(void) { return store_pack_nk(M2K_PATTERNS, M2K_PROJECTS, 0); }
+
+int m2k_store_pack_committed(void)
+{
+    return store_pack_nk(M2K_PATTERNS, M2K_PROJECTS, &proj[cur_proj]);
+}
 
 int m2k_store_pack_as(int patterns, int projects)
 {
     if (patterns < 1 || patterns > M2K_PATTERNS || projects < 1 || projects > M2K_PROJECTS) return 0;
-    return store_pack_nk(patterns, projects);
+    return store_pack_nk(patterns, projects, 0);
 }
 
 int m2k_store_unpack(int len)
@@ -1117,12 +1121,17 @@ int m2k_store_unpack(int len)
         if (o[5] == 0) refresh_demos(&work_img, rev);
     }
     img_unpack_all(&work_img);
-    for (int i = 0; i < S_COUNT; i++) store_.set[i] = set[i] > 127 ? 127 : set[i];
-    set_wait = 0;                                           /* (a setting turned before: replaced) */
+    for (int i = 0; i < S_COUNT; i++) {
+        int max = i == S_BTN_LED ? 255 : i == S_GMUTE ? 255 : 127;
+        store_.set[i] = set[i] > max ? (uint8_t)max : set[i];
+    }
+    if (!store_.set[S_BTN_LED_INIT]) store_.set[S_BTN_LED] = M2K_BTN_LED_DEFAULT;
+    seq_chain_cancel();
     cur_proj = o[5] < M2K_PROJECTS ? o[5] : 0;
     cur_pat = o[6] < M2K_PATTERNS ? o[6] : 0;
     sq.queued = (uint8_t)cur_pat;
     work_reset_current();
+    if (!store_.set[S_MUTM]) store_.set[S_GMUTE] = PAT(cur_pat)->mute & M2K_TMASK;
     keys_home();
     return 1;
 }

@@ -9,6 +9,7 @@ static struct {
     uint8_t ready;                     /* REC on, PLAY tapped stopped: the first note starts it, recorded (Demake's) */
     uint8_t full;                      /* a pattern queued could not open (the FM-1's patterns full): for the screen */
     uint8_t jump;                      /* the queued pattern now, at the next step (HOME + its key again) */
+    uint8_t chain[32], chain_len, chain_pos, chain_on, chain_build, chain_wait; /* temporary; never stored */
     uint8_t solo;                      /* the tracks soloed while GLO + white 9-14 are held (0 none) */
     uint8_t mq_m, mq_v, sq_m, sq_v;    /* mutes and solos waiting for the next bar (GLO > PLAY): which, and as what */
     uint8_t solo_rel;                  /* solo keys let go before their bar came: off at the bar after it */
@@ -123,6 +124,11 @@ static void mx_gates_out(void)
 static inline const uint8_t *G(void) { return PAT(cur_pat)->glob; }
 static inline uint32_t seq_bpm(void) { return ext_bpm ? ext_bpm : 30u + G()[G_TMPO]; }
 static inline int seq_len(void) { int l = G()[G_LEN]; return l < 1 ? 1 : l > 64 ? 64 : l; }
+static inline int mute_mode_global(void) { return set_on(S_MUTM); }
+static inline uint8_t mute_effective(void)
+{
+    return mute_mode_global() ? store_.set[S_GMUTE] : PAT(cur_pat)->mute;
+}
 
 static void seq_tempo(void)
 {
@@ -331,7 +337,7 @@ static void poly_lfo(int v);
 static void poly_fire(int t, int s, int32_t len)
 {
     m2k_pattern_t *p = PAT(cur_pat);
-    if ((p->mute >> t & 1) || (sq.solo && !(sq.solo >> t & 1))) return;
+    if ((mute_effective() >> t & 1) || (sq.solo && !(sq.solo >> t & 1))) return;
     const int n = pv.nv[t];
     const m2k_step_t st = p->step[t][s];
     if (st.flags & ST_TRIG) {
@@ -367,13 +373,13 @@ static void fire_track(int t, int s, int32_t len, uint32_t k)
     m2k_pattern_t *p = PAT(cur_pat);
     if (pv.lead[t] != t) return;                    /* a POLY voice: its lead plays it, on the lead's step */
     if (lane_of(p, t)) {
-        if (!(p->mute >> t & 1) && !(sq.solo && !(sq.solo >> t & 1)) && !sq.nheld[t]) lane_fire(t, k);
+        if (!(mute_effective() >> t & 1) && !(sq.solo && !(sq.solo >> t & 1)) && !sq.nheld[t]) lane_fire(t, k);
         return;
     }
     if (pv.nv[t] > 1) { poly_fire(t, s, len); return; }
     {
         m2k_step_t st = p->step[t][s];
-        if (!(st.flags & ST_TRIG) || (p->mute >> t & 1) || (sq.solo && !(sq.solo >> t & 1))) return;
+        if (!(st.flags & ST_TRIG) || (mute_effective() >> t & 1) || (sq.solo && !(sq.solo >> t & 1))) return;
         if (sq.rec_skip[t] == s) { sq.rec_skip[t] = -1; return; }
         if (sq.nheld[t]) return;                    /* the player (or its arp) has the track */
         if (!cond_pass(t, st.cond) || !prob_pass(t)) return;
@@ -524,9 +530,14 @@ static void step_wrap(void)
     for (int t = 0; t < M2K_TRACKS; t++) if (spd_of(t) == 4 && !track_own(t)) sq.loops[t]++;   /* (one of its own: at its wrap) */
     if (sq.fill_next) { sq.fill = 1; sq.fill_next = 0; sq.fill_auto = 1; }   /* a loop of fill, then back */
     else if (sq.fill_auto) { sq.fill = 0; sq.fill_auto = 0; }
+    if (sq.chain_on && !sq.chain_wait) {
+        if (++sq.chain_pos >= sq.chain_len) sq.chain_pos = 0;
+        sq.queued = sq.chain[sq.chain_pos];
+    }
     if (sq.queued != cur_pat && !pat_can_open(sq.queued)) {   /* the FM-1's patterns full: this one plays on */
         sq.queued = (uint8_t)cur_pat;
         sq.full = 1;
+        sq.chain_on = sq.chain_wait = 0;
     }
     if (sq.queued != cur_pat) {
         cur_pat = sq.queued;
@@ -537,6 +548,15 @@ static void step_wrap(void)
         m_set(sq.loops, 0, sizeof sq.loops);       /* its conditions count its own loops */
         tracks_restart();
         keys_home();
+    }
+    if (sq.chain_on && sq.chain_wait) {
+        if (cur_pat == sq.chain[0]) {
+            sq.chain_pos = 0;
+            sq.chain_wait = 0;
+        } else {
+            sq.chain_on = 0;
+            sq.chain_wait = 0;
+        }
     }
 }
 
@@ -551,7 +571,7 @@ static int mute_will(int t)            /* track t muted, as it will be (a POLY v
 {
     t = pv.lead[t];
     const uint8_t b = (uint8_t)(1u << t);
-    return (((sq.mq_m & b) ? sq.mq_v : PAT(cur_pat)->mute) & b) != 0;
+    return (((sq.mq_m & b) ? sq.mq_v : mute_effective()) & b) != 0;
 }
 
 static void mute_to(int t, int on)
@@ -559,9 +579,14 @@ static void mute_to(int t, int on)
     t = pv.lead[t];                    /* (a POLY voice follows its lead's: its key mutes the lead) */
     m2k_pattern_t *p = PAT(cur_pat);
     const uint8_t b = (uint8_t)(1u << t);
-    if (!mute_waits()) { p->mute = (uint8_t)((p->mute & ~b) | (on ? b : 0)); sq.mq_m &= (uint8_t)~b; return; }
+    if (!mute_waits()) {
+        if (mute_mode_global()) store_.set[S_GMUTE] = (uint8_t)((store_.set[S_GMUTE] & ~b) | (on ? b : 0));
+        else p->mute = (uint8_t)((p->mute & ~b) | (on ? b : 0));
+        sq.mq_m &= (uint8_t)~b;
+        return;
+    }
     sq.mq_v = (uint8_t)((sq.mq_v & ~b) | (on ? b : 0));
-    if (!(p->mute & b) == !on) sq.mq_m &= (uint8_t)~b; else sq.mq_m |= b;
+    if (!((mute_effective() & b) != 0) == !on) sq.mq_m &= (uint8_t)~b; else sq.mq_m |= b;
 }
 
 /* a solo key down or let go. Let go before its solo came, the solo plays its bar and goes at the next */
@@ -582,15 +607,19 @@ static void solo_key(int t, int down)
 
 static void mutes_all_on(void)         /* GLO + white 15: every track heard, none soloed */
 {
-    if (!mute_waits()) { PAT(cur_pat)->mute = 0; sq.solo = 0; sq.mq_m = sq.sq_m = sq.solo_rel = 0; return; }
-    sq.mq_m = (uint8_t)(PAT(cur_pat)->mute & M2K_TMASK); sq.mq_v = 0;
+    if (!mute_waits()) {
+        if (mute_mode_global()) store_.set[S_GMUTE] = 0; else PAT(cur_pat)->mute = 0;
+        sq.solo = 0; sq.mq_m = sq.sq_m = sq.solo_rel = 0; return;
+    }
+    sq.mq_m = mute_effective() & M2K_TMASK; sq.mq_v = 0;
     sq.sq_m = sq.solo; sq.sq_v = 0; sq.solo_rel = 0;
 }
 
 static void mutes_due(void)            /* the bar: what waited, now; a solo let go early, off at the next */
 {
     m2k_pattern_t *p = PAT(cur_pat);
-    p->mute = (uint8_t)((p->mute & ~sq.mq_m) | (sq.mq_v & sq.mq_m));
+    if (mute_mode_global()) store_.set[S_GMUTE] = (uint8_t)((store_.set[S_GMUTE] & ~sq.mq_m) | (sq.mq_v & sq.mq_m));
+    else p->mute = (uint8_t)((p->mute & ~sq.mq_m) | (sq.mq_v & sq.mq_m));
     sq.solo = (uint8_t)((sq.solo & ~sq.sq_m) | (sq.sq_v & sq.sq_m));
     sq.mq_m = 0;
     sq.sq_m = sq.solo_rel;
@@ -696,7 +725,7 @@ static void seq_block(void)
     for (int t = 0; t < M2K_TRACKS; t++) {
         if (!sq.rt_left[t]) continue;
         const int l = pv.lead[t];                    /* (a POLY voice's on its lead's mute and keys) */
-        if (!sq.playing || (rp->mute >> l & 1) || (sq.solo && !(sq.solo >> l & 1)) || sq.nheld[l]) {
+        if (!sq.playing || (mute_effective() >> l & 1) || (sq.solo && !(sq.solo >> l & 1)) || sq.nheld[l]) {
             sq.rt_left[t] = 0;
             continue;
         }
@@ -753,6 +782,44 @@ static void seq_play(int on)
         mx.arm = 0;
     }
     sq.playing = (uint8_t)on;
+}
+
+static void seq_chain_cancel(void)
+{
+    sq.chain_len = sq.chain_pos = sq.chain_on = sq.chain_build = sq.chain_wait = 0;
+}
+
+static int seq_chain_begin(int first, int second)
+{
+    if (first < 0 || first >= M2K_PATTERNS || second < 0 || second >= M2K_PATTERNS) return 0;
+    sq.chain_len = 2;
+    sq.chain[0] = (uint8_t)first;
+    sq.chain[1] = (uint8_t)second;
+    sq.chain_pos = sq.chain_on = sq.chain_wait = 0;
+    sq.chain_build = 1;
+    sq.jump = 0;
+    return 1;
+}
+
+static int seq_chain_add(int pattern)
+{
+    if (!sq.chain_build || sq.chain_len >= sizeof sq.chain || pattern < 0 || pattern >= M2K_PATTERNS) return 0;
+    sq.chain[sq.chain_len++] = (uint8_t)pattern;
+    return 1;
+}
+
+static int seq_chain_start(void)
+{
+    if (!sq.chain_build || sq.chain_len < 2) return 0;
+    sq.chain_build = 0;
+    sq.chain_on = 1;
+    sq.chain_pos = 0;
+    sq.chain_wait = (uint8_t)(sq.playing && cur_pat != sq.chain[0]);
+    sq.queued = sq.chain[0];
+    sq.jump = 0;
+    sq.full = 0;
+    if (!sq.playing) seq_play(1);
+    return 1;
 }
 
 /* the clock in (SYNC IN): start or continue to it; each pulse times the tempo, every sixth arms a step */
@@ -1409,16 +1476,23 @@ static uint8_t dirty;
 
 void m2k_setting(int i, int v)
 {
-    if (i < 0 || i >= S_COUNT || store_.set[i] == (uint8_t)CLAMP(v, 0, 127)) return;
-    store_.set[i] = (uint8_t)CLAMP(v, 0, 127);
-    set_at = mx.now;                              /* saved 3 s after the last change (m2k_proj.c) */
-    set_wait = 1;
+    if (i < 0 || i >= S_COUNT) return;
+    int max = i == S_BTN_LED ? 255 : i == S_GMUTE ? 255 : 127;
+    uint8_t nv = (uint8_t)CLAMP(v, 0, max);
+    if (store_.set[i] == nv && (i != S_BTN_LED || store_.set[S_BTN_LED_INIT])) return;
+    if (i == S_MUTM && nv >= 64) store_.set[S_GMUTE] = PAT(cur_pat)->mute & M2K_TMASK;
+    store_.set[i] = nv;
+    if (i == S_BTN_LED) store_.set[S_BTN_LED_INIT] = 1;
+}
+
+int m2k_setting_get(int i)
+{
+    return i >= 0 && i < S_COUNT ? store_.set[i] : 0;
 }
 
 int m2k_dirty(void)
 {
     int d = dirty;
-    if (set_wait && mx.now - set_at >= 3u * M2K_SR) { set_wait = 0; d = 1; }
     dirty = 0;
     return d;
 }
@@ -1467,9 +1541,12 @@ void m2k_init(uint32_t seed)
     m_set(par_meas, 0, sizeof par_meas);
     for (int i = 0; i < M2K_TRACKS; i++) { sq.rec_skip[i] = -1; sq.prng[i] = ((0x2545F491u ^ seed) + (uint32_t)i * 0x9E3779B9u) | 1u; }
     m_set(store_.set, 0, sizeof store_.set);
+    store_.set[S_BTN_LED] = M2K_BTN_LED_DEFAULT;
+    store_.set[S_BTN_LED_INIT] = 1;
     projects_factory();
     cur_pat = 0;
     sq.queued = 0;
+    store_.set[S_GMUTE] = PAT(0)->mute & M2K_TMASK;
     lockmap_build();
     for (int t = 0; t < M2K_TRACKS; t++) m_cpy(trk[t].eff, PAT(0)->kit[t], P_COUNT);
     seq_tempo();
