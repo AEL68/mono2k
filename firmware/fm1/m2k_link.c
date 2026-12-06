@@ -4,7 +4,7 @@
  * st_read, flash_ok, fm1_wdt_feed, fm1_ms, ota_pack7 / ota_unpack7 and ota_wire_send; BANK_AT / BANK_LEN and
  * APP_NAME / APP_VER are the glue's. */
 
-/* ---- the store, in the flash: [magic][length][crc32][0] then the stream m2k_store_pack writes, front to back,
+/* ---- the store, in the flash: [magic][length][crc32][0] then the committed store stream,
  * through a sector at a time (erased, then programmed: ~50 ms each with the interrupts off, so only when the
  * sequencer stands); the header last, so a save cut short reads as none. A save first packs into the CRC alone: one
  * the flash already holds (its length and CRC in the header) writes nothing, and a sector that holds its bytes
@@ -80,13 +80,13 @@ static void store_save(void)
     if (!flash_ok) return;
     st_crc = 0xFFFFFFFFu;
     st_dry = 1;
-    len = m2k_store_pack();
+    len = m2k_store_pack_committed();
     st_dry = 0;
     if (len <= 0) { saves_failed++; return; }    /* (patterns that did not fit back: PROJECT FULL) */
     if (!st_read(BANK_AT, h, sizeof h) && h[0] == STORE_MAGIC && h[1] == (uint32_t)len && h[2] == ~st_crc) return;
     st_crc = 0xFFFFFFFFu;
     sec_at = -1;
-    len = m2k_store_pack();
+    len = m2k_store_pack_committed();
     if (len <= 0 || sec_flush()) { saves_failed++; return; }
     h[0] = STORE_MAGIC; h[1] = (uint32_t)len; h[2] = ~st_crc; h[3] = 0;
     if (fl_write(BANK_AT, (const uint8_t *)h, sizeof h)) saves_failed++;
@@ -108,7 +108,7 @@ static int store_load(void)
 
 /* ---- the link: the website's Patch Editor reads the store and writes one back over USB-MIDI SysEx,
  * F0 7D 'M' '2' 'K' cmd pack7(body) F7, each request answered (cmd | 0x40, a status first) before the host sends the
- * next (the platform keeps one frame). The store goes out as it lies in the flash, saved first, 128 bytes a reply;
+ * next (the platform keeps one frame). The committed store goes out as it lies in the flash, 128 bytes a reply;
  * one comes in the same way, 256 bytes a request, into the store's place, and its header is written once its length
  * and CRC-32 agree; the core then reads it as at boot. Anything that fails or stalls (4 s) writes the FM-1's own state
  * back. Only while the sequencer stands: a sector's erase stops the sound (a write or its END while it plays is
@@ -174,13 +174,11 @@ static void lk_service(void)
         lk_reply(cmd, 28);
         break;
     }
-    case LK_INFO: {                              /* saved now, then its length and CRC */
-        uint32_t failed = saves_failed;
+    case LK_INFO: {                              /* the saved store's length and CRC; reading never commits RAM edits */
         if (lk_open) lk_abort();
         if (m2k_playing()) { lk_status(cmd, LK_PLAYING); break; }
-        store_save();
-        save_due = 0;
-        if (saves_failed != failed || st_read(BANK_AT, h, sizeof h) || h[0] != STORE_MAGIC) { lk_status(cmd, LK_FLASH); break; }
+        if (st_read(BANK_AT, h, sizeof h) || h[0] != STORE_MAGIC || !h[1] ||
+            h[1] > BANK_LEN - STORE_HDR) { lk_status(cmd, LK_FLASH); break; }
         lk_out[0] = LK_OK;
         lk_wr32(lk_out + 1, h[1]);
         lk_wr32(lk_out + 5, h[2]);

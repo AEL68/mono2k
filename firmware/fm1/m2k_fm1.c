@@ -213,13 +213,25 @@ static uint16_t be16(uint16_t c) { return (uint16_t)((c >> 8) | (c << 8)); }
 
 static uint32_t frame_ms;
 static uint8_t screen_all;                      /* the panel was drawn over (an update that stopped): all of it again */
+static uint8_t home_static_drawn;
 static void app_screen_lost(void) { screen_all = 1; }
 
+#define BATTERY_REFRESH_MS 120000u
+static uint32_t battery_read_ms;
+static uint8_t battery_read_attempted;
 static void screen_frame(void)
 {
     uint32_t s, i, t0 = fm1_ticks();
     frame_ms = fm1_ms;
+    if (m2k_glo_page_active() && !fm1_an.con &&
+        (!battery_read_attempted || fm1_ms - battery_read_ms >= BATTERY_REFRESH_MS)) {
+        battery_read_ms = fm1_ms;
+        battery_read_attempted = 1;
+        int32_t adc = fm1_adc_read(FM1_ADC_BATT);
+        if (adc >= 0) m2k_battery(adc);
+    }
     frame = m2k_frame(fm1_ms);
+    home_static_drawn = (uint8_t)m2k_home_static();
     frame_ticks += fm1_ticks() - t0;
     busy_ticks += fm1_ticks() - t0;
     for (s = 0; s < NSTRIP; s++) {             /* each strip's span of changed columns: only it goes out */
@@ -237,16 +249,29 @@ static void screen_frame(void)
     screen_all = 0;
 }
 
-/* a nibble of the frame as its four pixels (ink and paper: pure black and white, the panel's most contrast), so a
- * strip is turned a byte at a time, not a pixel (it runs on the first core, beside the sound) */
+/* a nibble of the frame as its four pixels in the selected ink and paper colors, so a strip is turned a byte at a
+ * time, not a pixel (it runs on the first core, beside the sound) */
 static uint16_t nib[16][4];
+static uint8_t screen_palette = 0xFF;
 
 static void screen_init(void)
 {
     uint32_t v, k;
+    static const uint16_t PALETTE[4][2] = {
+        {RGB(20, 35, 70), RGB(130, 175, 225)},  // blue color monoma1
+        {RGB(0, 0, 0), RGB(255, 85, 0)},  // orange color monoma2
+        {RGB(10, 11, 13), RGB(230, 242, 255)}, // white color digi2
+        {RGB(0, 0, 0), RGB(255, 195, 20)} // yellow color digi1
+    };
+    uint8_t selected = (uint8_t)((m2k_setting_get(S_PALETTE) * 4) >> 7);
+    if (selected == screen_palette) return;
+    screen_palette = selected;
+    uint16_t encre = be16(PALETTE[selected][0]);
+    uint16_t paper = be16(PALETTE[selected][1]);
     for (v = 0; v < 16u; v++)
         for (k = 0; k < 4u; k++)
-            nib[v][k] = v >> (3u - k) & 1u ? be16(0x0000u) : be16(0xFFFFu);
+            nib[v][k] = v >> (3u - k) & 1u ? encre : paper ;
+    screen_all = 1;
 }
 
 static void screen_send(void)                   /* one strip, if the last has gone out */
@@ -294,13 +319,13 @@ static void screen_send(void)                   /* one strip, if the last has go
     pending--;
 }
 
-/* ---- the lights: the core's 27 keys and 14 buttons, 0..255, on from a quarter up (the panel's LEDs are on / off) */
+/* ---- the lights: note keys stay on/off; the 14 button LEDs use the core's 0..255 levels */
 static void lights(void)
 {
     const uint8_t *l = m2k_leds();
     uint32_t i;
-    for (i = 0; i < M2K_KEYS; i++) fm1_led_key(KEY_LED(i), l[i] >= 64u);
-    for (i = 0; i < 14u; i++) fm1_led_key(i, l[M2K_KEYS + button_of(i)] >= 64u);
+    for (i = 0; i < M2K_KEYS; i++) fm1_led_key(KEY_LED(i), l[i] >= 64u ? 255u : 0u);
+    for (i = 0; i < 14u; i++) fm1_led_key(i, l[M2K_KEYS + button_of(i)]);
 }
 
 #include "m2k_link.c"                          /* the store and the Patch Editor's link */
@@ -421,12 +446,12 @@ static void app_init(void)
 #endif
     m2k_clock = clock_ticks;
     m2k_clock_per_ms = FM1_TICKS_PER_US * 1000u;
-    screen_init();
 #if M2K_FM1_DIAG
     bench();
 #endif
     m2k_init(fm1_ticks());
     store_load();                               /* the factory's bank stays when there is none */
+    screen_init();
     lcd_fill(0, 0, 240, 240, 0xFFFFu);
     render_ahead();
     screen_frame();
@@ -439,16 +464,24 @@ static void app_loop(void)
     render_ahead();
     take_panel();
     midi_drain();
+    screen_init();
     render_ahead();
     midi_drain();
     /* a frame once the last has gone out, 30 a second at most, the sound first (pace_frame_due) */
+    int home_static = m2k_home_static();
+    if (!home_static) home_static_drawn = 0;
     uint32_t since = fm1_ms - frame_ms;
     if (!pending && pace_frame_due(since, ring_w - ring_r)) {
         lights();
-        screen_frame();
+        if (home_static && home_static_drawn && !screen_all) {
+            uint32_t t0 = fm1_ticks();
+            frame_ms = fm1_ms;
+            m2k_ui_tick(fm1_ms);
+            busy_ticks += fm1_ticks() - t0;
+        } else screen_frame();
     }
     screen_send();
-    if (m2k_dirty()) save_due = 1;
+    if (m2k_dirty()) save_due = 1;                 /* only an explicit SAVE action requests a flash write */
     lk_service();
     if (save_due && !m2k_playing() && !lk_open) {   /* SAVE kept it: into the flash once the sequencer stands */
         store_save();

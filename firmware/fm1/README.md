@@ -36,18 +36,21 @@ the sizes: the image within the app slot (581 KB), `.data + .bss` within 96 KiB,
   or the watchdog.
 - The screen: the core's 1-bit frame, ink and paper as RGB565, sent in 8-line strips where it changed, one strip a
   pass while the audio renders (a whole screen is 77 ms of SPI at 12 MHz).
-- The panel: the platform's buttons, encoders and 27 keys mapped onto the core's (`m2k.h`); the LEDs on from a
-  quarter of the core's brightness (the FM-1's are on or off). MASTER is the platform's output level.
+- The panel: the platform's buttons, encoders and 27 keys mapped onto the core's (`m2k.h`); note-key LEDs stay on/off,
+  while the 14 button LEDs use four-step PWM (GLO > COLOR > GLOW sets the idle level, 64 by default). MASTER is the platform's output level.
 - MIDI in: USB-MIDI and the TRS jack, into `m2k_midi_from`: one ring, the jack's messages on cable 1 (`MIDI_TRS`,
   usb.c; USB's forced to cable 0), so GLO > MIDI's SYIN and GLO > IN's NOTE take each from either or both, and THRU
   sends the jack's out over USB.
 - The store: a stream (`m2k_fw_store_put` / `_get`) into the last 128 KiB of the data area, `0xC0000`..`0xE0000`,
-  a 4 KiB sector at a time, its header (magic, length, CRC-32) last, so a save cut short reads as none. SAVE marks it;
-  it is written when the sequencer stands (a sector's erase stops the sound ~50 ms). That region is part of the
+  a 4 KiB sector at a time, its header (magic, length, CRC-32) last, so a save cut short reads as none. A short SAVE
+  commits only the current pattern; holding SAVE opens a prompt, and OCT+ commits the whole project. Other pattern
+  edits remain in RAM and are lost on restart unless saved. Settings are stored with an explicit save. The write waits
+  until the sequencer stands (a sector's erase stops the sound ~50 ms). That region is part of the
   area Felucca keeps its projects and samples in: a save of MONO2K's overwrites whatever another firmware kept there.
 - The link (`m2k_link.c`, with the store): the site's Patch Editor reads the store and writes one back over USB-MIDI
   SysEx, `F0 7D 'M' '2' 'K' cmd pack7(body) F7`, a request at a time, each answered with a status first: HELLO (the
-  link's version, the counts, the name), INFO (saved first: the store's length and CRC-32), READ (128 bytes a reply),
+  link's version, the counts, the name), INFO (the committed store's length and CRC-32; reading does not save RAM edits),
+  READ (128 bytes a reply),
   BEGIN / WRITE (256 bytes a request, into the store's place) / END (the header once the length and CRC agree, then
   the core reads it as at boot). A write refused, cut or stalled (4 s) writes the FM-1's own state back. Only while
   the sequencer stands. `host/m2k_link_test.c` runs it on a flash in memory, with the browser's store for the FM-1
