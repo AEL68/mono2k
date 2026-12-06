@@ -22,7 +22,7 @@
  *                                                     polls (USB, the watchdog, MASTER) before each: keep a pass short
  * (Dinghy's app_main is these two: the browser emulator and tests/host.c drive app_loop themselves.)
  */
-/* the panel by name: buttons (fm1_in.buttons, fm1_input_edges, fm1_led_key: bit / id), the encoders
+/* the panel by name: buttons (fm1_in.buttons, fm1_input_edges, fm1_led_key: level / id), the encoders
  * (fm1_enc_take); the 27 note keys are fm1_in.notes bit 0 (F3) .. 26 (G5), LED id 14 + key */
 enum { BTN_OCT_DOWN = 0, BTN_OCT_UP = 1, BTN_FX = 2, BTN_SEL = 3, BTN_ENV = 4, BTN_LFO = 5, BTN_EDIT = 6,
        BTN_GLO = 7, BTN_HOME = 8, BTN_SAVE = 9, BTN_ARP = 10, BTN_SEQ = 11, BTN_PLAY = 12, BTN_REC = 13 };
