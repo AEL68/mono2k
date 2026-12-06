@@ -34,7 +34,13 @@ window.M2K_HELP = (() => {
       const k = `${ENAME[i]} (${EK[i]})`;
       switch (i) {
         case 0: return `${k}: the track, now T${c.trk + 1}. GLO held: the tempo.`;
-        case 1: return c.page === 1 ? `${k}: the machine, now ${c.mach}.` : `${k}: this page's pages, now ${c.label}.`;
+        case 1: return c.page === 0 ? `${k}: the machine, now ${c.mach}.`
+          : c.page === 4 ? `${k}: FX set ${c.label}.`
+          : c.page === 5 ? `${k}: changes the LFO parameter row.`
+          : c.page === 1 ? `${k}: SYN page ${c.sub + 1}, ${c.label}.`
+          : c.page === 2 || c.page === 3 ? `${k}: ${PAGE[c.page]} page ${c.sub + 1}.`
+          : c.page === 7 ? `${k}: GLO page ${c.label}.`
+          : `${k}: this page's pages, now ${c.label}.`;
         case 2: return c.page === 0 || c.page === 7 ? `${k}: the pattern, now ${c.pat}; queued while playing.` : `${k}: the sounds, each heard; it stays, OCT− puts yours back.`;
         case 7: return `${k}: the volume; a held step's trig type.`;
         default: {
@@ -46,15 +52,15 @@ window.M2K_HELP = (() => {
     if (kind === "b") {
       const k = `${BNAME[i]} (${BK[i]})`;
       switch (i) {
-        case 0: return `${k}: FX, four pages. Held: PERFORM on the black keys.`;
-        case 1: return `${k}: FILT, the filters; again, their ADSR; again, how far it takes them.`;
-        case 2: return `${k}: AMP, its ADSR; again, DIST VOL PAN PORT; again, HOLD.`;
-        case 3: return `${k}: three LFOs on one page, SELECT picks one. GLO + LFO, then any knob: a link. Held: the knobs spring back.`;
-        case 4: return `${k}: SYN, the machine's knobs. Held: its sound's tools.`;
-        case 5: return `${k}: tempo, bus, settings. Held: copy, paste, mutes.`;
+        case 0: return `${k}: FX, one editor. ALGO cycles its four sets. Held: PERFORM.`;
+        case 1: return `${k}: FILT, the filters; again, their ADSR; again, how far it takes them. ALGO also cycles these pages.`;
+        case 2: return `${k}: AMP, its ADSR; again, DIST VOL PAN PORT; again, HOLD. ALGO also cycles these pages.`;
+        case 3: return `${k}: cycles LFO 1, 2 and 3 in the editor. One row is on the knobs, the other below; ALGO switches them. Held: the knobs spring back.`;
+        case 4: return `${k}: SYN, the machine's knobs. ALGO cycles pages. Held: its sound's tools.`;
+        case 5: return `${k}: tempo, bus, settings; ALGO cycles GLO pages. Held: copy, paste, mutes.`;
         case 6: return `${k}: six lanes; again, the track's TLEN SPD PROB LANE. Held: pick patterns.`;
         case 7: return `${k}: keeps the pattern; held, the project.`;
-        case 8: return `${k}: the arpeggiator; MODE POLY plays chords. Twice: the track's HOLD. GLO + ARP: PADS.`;
+        case 8: return `${k}: the arpeggiator, then GRIDS and LANES; ALGO cycles pages too. MODE POLY plays chords. Twice: HOLD. GLO + ARP: PADS.`;
         case 9: return `${k}: ${c.grid ? "back to notes" : "GRID, the keys become steps"}. Held: step tools.`;
         case 10: return `${k}: ${c.playing ? "stops" : c.rec && !c.grid && !c.ready ? "Ready: the first note starts it" : "starts the pattern"}.`;
         case 11: return `${k}: ${c.rec ? "recording off" : c.playing ? "records live" : "step entry"}. Held: FILL.`;
@@ -82,10 +88,10 @@ window.M2K_HELP = (() => {
    * white key held, "k i" / "K i" a white / black key tapped) */
   const ALLW = WHITE.map((k) => "k" + k), ALLB = BLACK.map((k) => "k" + k);
   const G = [
-    { g: "Knobs", id: "e0", tag: "SELECT", hi: ["e0"], short: "The track, T1 to T6; on LFO's pages, the LFO.", screen: "e 0 1; w 400",
-      long: "Picks the track the keys play; on LFO's pages, LFO 1, 2 or 3. With GLO held, the tempo; with a step held, its note; in the catalogue, the sound.", where: "; '" },
-    { g: "Knobs", id: "e1", tag: "ALGORITHM", hi: ["e1"], short: "The track's machine, on any page.", screen: "b EDIT; w 300; e 1 1; w 500",
-      long: "Changes the track's machine, on any page (on SYN its card shows). With a step held, accent and slide.", where: ", ." },
+    { g: "Knobs", id: "e0", tag: "SELECT", hi: ["e0"], short: "The track, on every page.", screen: "e 0 1; w 400",
+    long: "Picks the track the keys play, including on the LFO editor. With GLO held, the tempo; with a step held, its note; in the catalogue, the sound.", where: "; '" },
+    { g: "Knobs", id: "e1", tag: "ALGORITHM", hi: ["e1"], short: "Machine; menu pages; LFO row; FX set.", screen: "b EDIT; w 300; e 1 1; w 500",
+      long: "On HOME, changes the track's machine. On SYN, AMP, FILT, ARP and GLO, cycles pages; on LFO, switches MOVEMENT or SETUP; on FX, selects EQ/RATE, DELAY, DSTR or MOD. With a step held, accent and slide.", where: ", ." },
     { g: "Knobs", id: "e2", tag: "PRESETS", hi: ["e2"], short: "The sounds on the sound's pages; on HOME the pattern.", screen: "e 2 1; w 400",
       long: "On HOME and GLO, the pattern, at the bar's end while playing. On every other page, the sounds, each heard: it stays when you leave, OCT− puts yours back. With a step held, its condition.", where: "[ ]" },
     { g: "Knobs", id: "eK", tag: "KNOB 1–4", hi: ["e3", "e4", "e5", "e6"], short: "The four parameters of the page in view.", screen: "b ENV; w 200; e 3 4; w 300",
@@ -93,19 +99,19 @@ window.M2K_HELP = (() => {
     { g: "Knobs", id: "e7", tag: "MASTER", hi: ["e7"], short: "The volume; a held step's trig type.", screen: "e 7 -4; w 300",
       long: "The volume. With a step held, its trig type: ALL, AMP, FILTER, LFO, a pair or NONE.", where: "/" },
     { g: "Buttons", id: "b4", tag: "EDIT", hi: ["b4"], short: "SYN: the machine's knobs A–H, then the sound library.", screen: "b EDIT; w 400",
-      long: "SYN: the machine's card, A–D, then E–H, then SND. Held: + SEQ INIT, + SAVE keep, + REC / PLAY copy, paste.", where: "5 or F5" },
+      long: "SYN: the machine's card, A–D, then E–H, then SND. Tap EDIT or turn ALGORITHM to cycle pages. Held: + SEQ INIT, + SAVE keep, + REC / PLAY copy, paste.", where: "5 or F5" },
     { g: "Buttons", id: "b2", tag: "ENV", hi: ["b2"], short: "AMP: an ADSR; the chain; HOLD.", screen: "b ENV; w 400",
-      long: "AMP: ATCK, DEC, SUS, REL, a regular ADSR, each time shown as you hear it (SUS 0: the one-shot, as ever). Again: DIST, VOL, PAN, PORT. Again: HOLD.", where: "8 or F3" },
+      long: "AMP: ATCK, DEC, SUS, REL, a regular ADSR, each time shown as you hear it (SUS 0: the one-shot, as ever). Again: DIST, VOL, PAN, PORT. Again: HOLD. Tap ENV or turn ALGORITHM to cycle.", where: "8 or F3" },
     { g: "Buttons", id: "b1", tag: "SEL", hi: ["b1"], short: "FILT: the filters as a band, and their ADSR.", screen: "b SEL; w 400",
-      long: "FILT: a high-pass and a low-pass as one band that follows the note. Again: its ADSR (ATCK, DEC, SUS, REL; SUS 0 its old AD). Again: how far it takes the band, B-OF and W-OF.", where: "0 or F2" },
-    { g: "Buttons", id: "b0", tag: "FX", hi: ["b0"], short: "FX's four pages; held, PERFORM.", screen: "b FX; w 400",
-      long: "FX, DELAY, DSTR and MOD: EQ, rate, the track's echo, bits, fold, XOR, chorus. Held: PERFORM.", where: "P or F1" },
-    { g: "Buttons", id: "b3", tag: "LFO", hi: ["b3"], short: "Three LFOs on one page, then their rest; SELECT picks one.", screen: "b LFO; w 400",
-      long: "Three LFOs a track, each moving any track's parameter, wave to target in view. GLO + LFO, then turn any knob on any page: it moves that. Held: what you turn comes back.", where: "L or F4" },
+      long: "FILT: a high-pass and a low-pass as one band that follows the note. Again: its ADSR (ATCK, DEC, SUS, REL; SUS 0 its old AD). Again: how far it takes the band, B-OF and W-OF. Tap SEL or turn ALGORITHM to cycle.", where: "0 or F2" },
+    { g: "Buttons", id: "b0", tag: "FX", hi: ["b0"], short: "One FX editor; ALGORITHM cycles its sets.", screen: "b FX; w 400",
+      long: "One editor shows the four parameters for EQ/RATE, DELAY, DSTR or MOD. Turn ALGORITHM to choose a set; SELECT changes track. Held: PERFORM.", where: "P or F1" },
+    { g: "Buttons", id: "b3", tag: "LFO", hi: ["b3"], short: "Cycles LFO 1, 2 and 3 in the editor.", screen: "b LFO; w 400",
+      long: "Each tap cycles to the next LFO (1, 2, 3) without leaving the editor. The screen names the one in view; ALGORITHM switches MOVEMENT and SETUP, and SELECT picks the track. GLO + LFO, then turn any knob on any page: it moves that. Held: what you turn comes back.", where: "L or F4" },
     { g: "Buttons", id: "b8", tag: "ARP", hi: ["b8"], short: "The track's arpeggiator.", screen: "b ARP; w 400",
-      long: "Hold keys and it plays them in turn. Tap twice: HOLD, the notes keep going, on that track while you play another. With REC, its notes are written. MODE on POLY: chords, the tracks after it its voices (KNOB 2, VOIC).", where: "K or F9" },
+      long: "Hold keys and it plays them in turn. Tap ARP or turn ALGORITHM to cycle ARP, GRIDS and LANES. Tap twice: HOLD, the notes keep going, on that track while you play another. With REC, its notes are written. MODE on POLY: chords, the tracks after it its voices (KNOB 2, VOIC).", where: "K or F9" },
     { g: "Buttons", id: "b5", tag: "GLO", hi: ["b5"], short: "Tempo, the bus, settings, HELP; held, FUNC.", screen: "b GLO; w 400",
-      long: "TIME, BUS, SET, MIDI, IN, PLAY (the mutes; REST, the track that rests when the FM-1's CPU is full; its CPU meter), HELP (the manual on the FM-1). Held: copy, paste, clear, undo; the white keys mute, fill, tap, solo.", where: "G or F6" },
+      long: "TIME, BUS, SET, MIDI, IN, PLAY (the mutes; REST, the track that rests when the FM-1's CPU is full; its CPU meter), HELP (the manual on the FM-1). Tap GLO again or turn ALGORITHM to cycle pages. Held: copy, paste, clear, undo; the white keys mute, fill, tap, solo.", where: "G or F6" },
     { g: "Buttons", id: "b6", tag: "HOME", hi: ["b6"], short: "The pattern in six lanes; in GRID, the notes; held, pick patterns.", screen: "b PLAY; w 1500",
       long: "Six lanes, the playing step framed; in GRID or step entry the track's notes in cells; level, pitch, tempo, swing. Again: HOME 2, the track's own length, speed, chance (PROB) and Grids lane. Held: the keys pick patterns and banks.", where: "1 or F7" },
     { g: "Buttons", id: "b9", tag: "SEQ", hi: ["b9"], short: "GRID: the keys are the steps; held, the step tools.", screen: "b SEQ; w 400",
@@ -123,7 +129,7 @@ window.M2K_HELP = (() => {
     { g: "Keys", id: "kb", tag: "Black", hi: ALLB, short: "Notes; in GRID T1–T6, P1–P4, MUTE; held FX, PERFORM.", screen: "b PLAY; w 600; B FX; w 900",
       long: "Notes in KEYS; in GRID the track, the page and mute. With FX held: PERFORM's effects, a bank of eleven at a time (OCT+ B, again C).", where: "S D F H J, 2 3 4 6 7 9" },
     { g: "Keys", id: "lcd", tag: "Screen", hi: ["lcd"], short: "One grid of five bands on every page.", screen: "b PLAY; w 1200",
-      long: "The page and track, the four knobs, the stage, the steps, the bars. Light or dark: GLO > SET.", where: "GLO > SET, SCRN" },
+      long: "The page and track, the four knobs, the stage, the steps, the bars. Light or dark: GLO > COLOR, KNOB 3.", where: "GLO > COLOR, SCRN" },
     { g: "Held", id: "hGLO", tag: "GLO held", hi: ["b5", "b11", "b10", "b9", "b12", "b13", "b7"], short: "FUNC: copy, paste, clear, undo; mutes and solos.", screen: "B GLO; w 900",
       long: "REC copies, PLAY pastes, SEQ clears, OCT− OCT+ undo and redo, LFO links. White 1–6 mute, 9–14 solo. The black keys printed POLY and MONO: chords on the track, or not.", where: "Hold GLO" },
     { g: "Held", id: "hHOME", tag: "HOME held", hi: ["b6", ...ALLW, "k1", "k3", "k5", "k8"], short: "Pick patterns and banks.", screen: "B HOME; w 900",

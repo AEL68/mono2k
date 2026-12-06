@@ -11,7 +11,7 @@
 <meta name="description" content="The MONO2K manual: the panel, the machines, the sequencer with its trig types, locks and conditions, the track chain, the lofi bus, projects and MIDI.">
 <script>try { const t = localStorage.getItem("mono2k.theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
 <link rel="icon" href="brand/mono2k-iso.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=63">
+<link rel="stylesheet" href="style.css?v=65">
 </head>
 <body class="noscript-all">
 <!-- the controls' glitch (style.css): rows slipped sideways, in hard bands -->
@@ -136,8 +136,8 @@
       <tr><td>P 0 8 L 5 G 1 \ K A</td><td>The same buttons as letters: FX, SEL, ENV, LFO, EDIT, GLO, HOME, SAVE, ARP, SEQ.</td></tr>
       <tr><td>Space, Enter</td><td>PLAY, REC (held: FILL).</td></tr>
       <tr><td>- =</td><td>OCT− and OCT+; in GRID, the page; a held step's ratchet.</td></tr>
-      <tr><td>; '</td><td>SELECT: the track (on LFO's pages, the LFO); a held step's note.</td></tr>
-      <tr><td>, .</td><td>ALGORITHM: the track's machine, on any page; a held step's accent and slide.</td></tr>
+      <tr><td>; '</td><td>SELECT: the track, including on the LFO editor; a held step's note.</td></tr>
+      <tr><td>, .</td><td>ALGORITHM: the machine on HOME; cycles SYN, AMP, FILT, ARP and GLO pages; on LFO, the row; on FX, the set; a held step's accent and slide.</td></tr>
       <tr><td>[ ]</td><td>PRESETS: on HOME and GLO the pattern, elsewhere the sounds; a held step's condition.</td></tr>
       <tr><td>/</td><td>A held step's trig type (MASTER on the FM-1).</td></tr>
       <tr><td>Tab, ↑ ↓</td><td>Picks KNOB 1–4, and turns it; Shift turns it faster.</td></tr>
@@ -151,8 +151,8 @@
   <h1>Find your way</h1>
   <p class="sub">Four ideas run the whole instrument. Learn these and every page reads the same.</p>
   <ol class="steps">
-    <li><b>A button opens its page; pressed again, its next page.</b> EDIT the machine, ENV the amp, SEL the filter, FX the effects, LFO, ARP, GLO, HOME. The footer says where you are: track ▸ machine ▸ page.</li>
-    <li><b>KNOB 1–4 turn the page.</b> SELECT picks the track, ALGORITHM its machine, PRESETS a sound (on HOME and GLO, a pattern), on every page.</li>
+    <li><b>A button opens its page; some pages have subpages.</b> Tap the section button again or turn ALGORITHM to cycle SYN, AMP, FILT, ARP and GLO. LFO and FX each stay on one editor; ALGORITHM selects the LFO row or FX parameter set. The footer says where you are: track ▸ machine ▸ page.</li>
+    <li><b>KNOB 1–4 turn the page.</b> SELECT picks the track; ALGORITHM changes the machine on HOME and cycles SYN, AMP, FILT, ARP and GLO pages (on LFO, the row; on FX, the parameter set); PRESETS a sound (on HOME and GLO, a pattern).</li>
     <li><b>Hold a button for its layer.</b> GLO, HOME, SEQ, EDIT, FX and LFO turn the keys and knobs into something else while held, and the screen lists what. Double-tap one to keep it.</li>
     <li><b>REC copies, PLAY pastes, SEQ clears.</b> The button you hold says what: GLO the pattern, EDIT the sound, a held step that step. GLO + OCT− undoes.</li>
   </ol>
@@ -161,18 +161,18 @@
   <table>
     <thead><tr><th>Button</th><th>Page</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td>EDIT</td><td>SYN</td><td>The track's machine: its knobs A–H.</td></tr>
-      <tr><td>ENV</td><td>AMP</td><td>The amp's ADSR; then distortion, volume, pan, portamento; then HOLD.</td></tr>
-      <tr><td>SEL</td><td>FILT</td><td>The filters: base and width, resonance; then the filter's ADSR; then how far it moves them.</td></tr>
-      <tr><td>FX</td><td>FX</td><td>EQ and rate reduction, the delay, the destroy effects, the modulation effect. Held: PERFORM.</td></tr>
-      <tr><td>LFO</td><td>LFO</td><td>Three LFOs on one page: LFO 1, 2, 3, then their rest; SELECT picks one. Held: the knobs come back when let go.</td></tr>
-      <tr><td>ARP</td><td>ARP</td><td>The track's arpeggiator, then GRIDS and LANES.</td></tr>
-      <tr><td>GLO</td><td>GLO</td><td>Tempo, the bus, settings, MIDI, the load, HELP. Held: the editing functions (copy, paste, clear, reload, mute).</td></tr>
+      <tr><td>EDIT</td><td>SYN</td><td>The track's machine: its knobs A–H. Turn ALGORITHM or tap EDIT again to cycle its pages.</td></tr>
+      <tr><td>ENV</td><td>AMP</td><td>The amp's ADSR; then distortion, volume, pan, portamento; then HOLD. Turn ALGORITHM or tap ENV again to cycle.</td></tr>
+      <tr><td>SEL</td><td>FILT</td><td>The filters: base and width, resonance; then the filter's ADSR; then how far it moves them. Turn ALGORITHM or tap SEL again to cycle.</td></tr>
+      <tr><td>FX</td><td>FX</td><td>One editor: ALGORITHM cycles EQ/RATE, DELAY, DSTR and MOD. Held: PERFORM.</td></tr>
+      <tr><td>LFO</td><td>LFO</td><td>Open the selected LFO's editor; tap again to cycle LFO 1–3. ALGORITHM switches MOVEMENT and SETUP; SELECT picks the track. Held: the knobs come back when let go.</td></tr>
+      <tr><td>ARP</td><td>ARP</td><td>The track's arpeggiator, then GRIDS and LANES; ALGORITHM or ARP again cycles them.</td></tr>
+      <tr><td>GLO</td><td>GLO</td><td>Tempo, the bus, settings, pattern names, MIDI, the load, HELP; tap GLO again or turn ALGORITHM to cycle pages. Held: the editing functions (copy, paste, clear, reload, mute).</td></tr>
       <tr><td>HOME</td><td>HOME</td><td>The pattern in six lanes; level, pitch, tempo and swing. Again: HOME 2, the track's TLEN, SPD, PROB and LANE. Held: pick patterns and banks.</td></tr>
       <tr><td>SEQ</td><td>GRID</td><td>The keys play notes, or set the steps, sixteen at a time. Held: the step tools and the sequencer's knobs.</td></tr>
       <tr><td>PLAY</td><td></td><td>Starts and stops the sequencer.</td></tr>
       <tr><td>REC</td><td></td><td>A tap arms recording (live while playing, step entry while stopped). Held: FILL.</td></tr>
-      <tr><td>SAVE</td><td></td><td>Keeps the pattern; held, the whole project.</td></tr>
+      <tr><td>SAVE</td><td></td><td>Commits the current pattern; on the FM-1, hold SAVE then press OCT+ to commit the whole project. Other unsaved pattern edits are lost on restart.</td></tr>
       <tr><td>OCT− OCT+</td><td></td><td>The keyboard's octave, the track in view's (each track keeps its own); in GRID, the page of steps. In a question, NO and YES.</td></tr>
     </tbody>
   </table>
@@ -180,8 +180,8 @@
   <table>
     <thead><tr><th>Knob</th><th>Turned</th><th>A step held in GRID</th></tr></thead>
     <tbody>
-      <tr><td>SELECT</td><td>The track, 1–6 (on LFO's pages, LFO 1–3).</td><td>The step's note.</td></tr>
-      <tr><td>ALGORITHM</td><td>The track's machine, on any page.</td><td>Accent and slide.</td></tr>
+      <tr><td>SELECT</td><td>The track, 1–6, on every page.</td><td>The step's note.</td></tr>
+      <tr><td>ALGORITHM</td><td>Machine on HOME; SYN, AMP, FILT, ARP, GLO pages; LFO row; FX set.</td><td>Accent and slide.</td></tr>
       <tr><td>PRESETS</td><td>On HOME and GLO, the pattern (queued to the end of the bar while playing). On every other page, the sounds (<a href="#library">the sound library</a>).</td><td>The step's condition.</td></tr>
       <tr><td>KNOB 1–4</td><td>The four parameters on the page in view.</td><td>A lock on the step.</td></tr>
       <tr><td>MASTER</td><td>The volume.</td><td>The step's trig type.</td></tr>
@@ -198,7 +198,7 @@
     <tbody>
       <tr><td>Header</td><td>The pattern and its name; GRID, PADS, HOLD, REC; tempo, transport.</td></tr>
       <tr><td>Knobs</td><td>A picture per knob of its value, its name under it: a dial for an amount, a slider for a level, the number over a ruler, a choice in a box, a wave, an envelope's or a filter's curve. Turned: the value in the name's place, inverted. Locked: the name inverted.</td></tr>
-      <tr><td>Stage</td><td>The page's picture, live (the machine's card on SYN); under it what turns and its value, or a held step.</td></tr>
+      <tr><td>Stage</td><td>The page's picture, live (the machine's card on SYN); FX shows the other three sets as rows of parameter icons and labels. The active set stays in the top knob strip. Under it: what turns and its value, or a held step.</td></tr>
       <tr><td>Steps</td><td>The track's 16 steps: solid a trig, a checker its locks.</td></tr>
       <tr><td>Footer</td><td>The bars; track ▸ machine ▸ page; the page, 1/2.</td></tr>
     </tbody>
@@ -213,9 +213,9 @@
       <tr><td>A dotted outline</td><td>An empty step; dots all over, a step past the pattern's end.</td></tr>
     </tbody>
   </table>
-  <p>A message takes the header for a moment, inverted; a longer one takes the line under it too. The screen can be light or dark (GLO &gt; SET, SCRN). Its motion is calm by default; MOTN GLTCH brings back the glitchy transitions (GLO &gt; SET on the FM-1, GLO &gt; PLAY in the browser).</p>
+  <p>On the FM-1, the GLO header shows a larger, 16 × 10 px three-tag battery indicator from PB1's SARADC reading. It is calibrated to 520 at your low-battery threshold and 593 at full; the tags show a coarse level, not a precise charge percentage. The reading is sampled at most every two minutes, only while GLO is active and the key scan is not using the converter. A message takes the header for a moment, inverted; a longer one takes the line under it too. The screen can be light or dark (GLO &gt; COLOR, SCRN on KNOB 3). Its motion is calm by default; MOTN GLTCH brings back the glitchy transitions (GLO &gt; SET on the FM-1, GLO &gt; PLAY in the browser).</p>
   <div class="figs">
-    <figure class="fig"><canvas data-scr="00_boot"></canvas><figcaption>Power on: two seconds of MONO2K in dithered 3D. Any key, button or knob skips it.</figcaption></figure>
+    <figure class="fig"><canvas data-scr="00_boot"></canvas><figcaption>Power on: the MONOMA 26 title card for 3 seconds, then the MONO2K logo for 3 seconds, followed by a wipe to HOME. A button skips the intro.</figcaption></figure>
   </div>
 </article>
 
@@ -258,7 +258,7 @@
   <h2 id="other-sounds">Other sounds</h2>
   <ul>
     <li><b>PRESETS</b> on any page but HOME and GLO: each sound of the library goes on the track as you land on it. Stop there and it stays (3 s, or any button); OCT− puts your own back.</li>
-    <li><b>ALGORITHM</b>: another machine, at its INIT, a sound made for what it is for.</li>
+    <li><b>ALGORITHM on HOME</b>: another machine, at its INIT, a sound made for what it is for.</li>
     <li>More in <a href="#sound">Shape a sound</a>.</li>
   </ul>
   <h2 id="grid">GRID</h2>
@@ -323,7 +323,7 @@
     <li>A long note: hold a step a moment, then press a later empty step. The note lasts to it, up to 8 steps: LEN on the info line, a dash through the steps. A nearer key shortens it; the same last key again gives the sound's own length back. The next trig on the track still cuts it.</li>
   </ul>
   <h2 id="arp">The arpeggiator</h2>
-  <p>On ARP: MODE (OFF, UP, DOWN, U/D, RND, ORDR, the order you played them; POLY plays chords instead, <a href="#poly">below</a>), SPD (1/32 to 1/4), RNG (one to four octaves) and GATE. Hold keys and it plays them in turn.</p>
+  <p>On ARP: MODE (OFF, UP, DOWN, U/D, RND, ORDR, the order you played them; POLY plays chords instead, <a href="#poly">below</a>), SPD (1/32 to 1/4), RNG (one to four octaves) and GATE. Turn ALGORITHM or tap ARP again for GRIDS and LANES. Hold keys and it plays them in turn.</p>
   <ul>
     <li><b>HOLD:</b> tap ARP twice (or press a sustain pedal, CC 64): the notes keep playing after you let go; a chord played after your hands leave the keys replaces them. ARP twice again stops it. Its LED pulses while it holds.</li>
     <li><b>An arp a track:</b> pick another track and a held one plays on; build a second there. On HOME a small staircase marks each lane whose arp holds. PLAY starts every arp with the pattern; STOP and a new pattern leave the holds playing.</li>
@@ -359,7 +359,7 @@
   <h1>Shape a sound</h1>
   <p class="sub">Each track is one machine and its chain. Three pages make most of the sound: SYN, AMP and FILT.</p>
   <ol class="steps">
-    <li>Pick the track with SELECT. Turn ALGORITHM for another machine: its card comes up, its INIT ready to play.</li>
+    <li>Pick the track with SELECT. On HOME, turn ALGORITHM for another machine: its card comes up, its INIT ready to play. On SYN, AMP, FILT, ARP or GLO, turn it to cycle pages.</li>
     <li>EDIT: SYN, the machine's own eight knobs, A–D, then E–H (EDIT again).</li>
     <li>ENV: AMP, the note's shape. SEL: FILT, the filters.</li>
     <li>Gone too far? Hold OCT− and turn the knob: it goes back to its INIT.</li>
@@ -371,11 +371,11 @@
     <figure class="fig"><canvas data-scr="10_filt"></canvas><figcaption>FILT: the high-pass and low-pass as a band.</figcaption></figure>
   </div>
   <h2 id="tracks">Machines</h2>
-  <p>ALGORITHM changes the track's machine, on any page. A track still at its machine's INIT takes the new machine's whole INIT; a sound you have shaped keeps its chain, its LFOs and its steps, and only the eight knobs start from the new machine's. The order: the ten that play notes first (GND-SIN, SWAV-SAW, SWAV-PUL, SWAV-ENS, FM+STAT, FM+PAR, FM+DYN, VOX-6, DIGI-WAV, SID-6581), then the drums (DRM-KICK, DRM-SNAR, DRM-HATS, DRM-CYMB), GND-PERC and GND-NOIS, and the three FX last. Each machine's knobs: <a href="#machines">Machines</a>.</p>
+  <p>On HOME, ALGORITHM changes the track's machine. On SYN, AMP, FILT, ARP and GLO it cycles pages; on LFO it switches parameter rows, and on FX it selects the set. A track still at its machine's INIT takes the new machine's whole INIT; a sound you have shaped keeps its chain, its LFOs and its steps, and only the eight knobs start from the new machine's. The order: the ten that play notes first (GND-SIN, SWAV-SAW, SWAV-PUL, SWAV-ENS, FM+STAT, FM+PAR, FM+DYN, VOX-6, DIGI-WAV, SID-6581), then the drums (DRM-KICK, DRM-SNAR, DRM-HATS, DRM-CYMB), GND-PERC and GND-NOIS, and the three FX last. Each machine's knobs: <a href="#machines">Machines</a>.</p>
   <h2 id="init">INIT: each machine's own sound</h2>
   <p>Every machine starts as a sound for what it is for: GND-SIN a round sine bass, SWAV-SAW a wide supersaw pad, SWAV-PUL a hollow reed lead, SWAV-ENS a minor-7 pad on one key, FM+STAT an e-piano, FM+PAR a gong-like bell, FM+DYN an FM bass, VOX-6 an "aah", DIGI-WAV a pluck that scans as it falls, SID-6581 a sync lead, the DRM- drums a kick, a snare, a closed hat and a crash, GND-PERC a metal hit, GND-NOIS a wind you play. Each is levelled to sit with the others. INIT is what ALGORITHM gives a track at its INIT, what EDIT + SEQ and an INIT slot of the library start a track with, and where OCT− and a knob take that knob back.</p>
   <h2 id="amp">Amp: an ADSR</h2>
-  <p>AMP 1 is ATCK DEC SUS REL, AMP 2 DIST VOL PAN PORT, AMP 3 HOLD: press ENV again for each. The times are the ones you hear.</p>
+  <p>AMP 1 is ATCK DEC SUS REL, AMP 2 DIST VOL PAN PORT, AMP 3 HOLD: press ENV again or turn ALGORITHM to cycle. The times are the ones you hear.</p>
   <ul>
     <li><b>ATCK</b> rises to full, as the square of its time, evenly to the ear: 20 ms at 16, 67 ms at 32, 0.4 s at 64, 2 s at 96, 10 s at 127; 0 is a percussive 1 ms.</li>
     <li><b>DEC</b> falls to SUS's level: 0.14 s at 32, 0.8 s at 64, 4 s at 96, 20 s at the top; at 127 it stays at full while the note lasts.</li>
@@ -430,14 +430,14 @@
   <h1>Add effects</h1>
   <p class="sub">Three places: on each track, on the bus where the tracks meet, and under your hands.</p>
   <ol class="steps">
-    <li>FX: the track's own effects. Press FX again for DELAY, DSTR and MOD.</li>
+    <li>FX: one editor for the track's effects. Turn ALGORITHM to choose EQ/RATE, DELAY, DSTR or MOD; SELECT changes track.</li>
     <li>On DSTR, turn VERB: the track goes to the bus's reverb.</li>
     <li>Press GLO until the footer says BUS: DCAY the reverb's length, DAMP how dark it falls, ADPC a 4-bit crunch, DRIV the drive.</li>
     <li>Hold FX: PERFORM. Each black key an effect on the whole mix, while held.</li>
   </ol>
   <div class="figs">
-    <figure class="fig"><canvas data-scr="12_fx_delay"></canvas><figcaption>FX, DELAY: its echoes as they fall.</figcaption></figure>
-    <figure class="fig"><canvas data-scr="13_fx_destroy"></canvas><figcaption>FX, DSTR: bits, wavefold, XOR and the reverb's send.</figcaption></figure>
+    <figure class="fig"><canvas data-scr="12_fx_delay"></canvas><figcaption>The one FX editor, with DELAY's four parameters active.</figcaption></figure>
+    <figure class="fig"><canvas data-scr="13_fx_destroy"></canvas><figcaption>The same editor, with DSTR's four parameters active.</figcaption></figure>
     <figure class="fig"><canvas data-scr="16_glo_bus"></canvas><figcaption>GLO, BUS: the reverb's tail; DRIV lifts it, ADPC steps it.</figcaption></figure>
   </div>
   <h2 id="track-fx">On the track: FX</h2>
@@ -467,13 +467,12 @@
   <p class="sub">A sound that changes as it plays: a knob locked to one step, an LFO, envelopes that run on.</p>
   <ol class="steps">
     <li>Hold GLO, press LFO, then turn any knob of the track: an LFO now moves it, with some depth so you hear it at once.</li>
-    <li>Press LFO: its rate (SPD), depth (DPTH) and wave (WAVE).</li>
+    <li>Press LFO for its editor; tap again to cycle LFO 1–3. ALGORITHM switches MOVEMENT and SETUP; SELECT picks the track.</li>
     <li>In GRID, hold a step and turn a knob: that value plays on that step alone, a lock.</li>
     <li>Hold LFO and sweep a knob: it comes back when you let go. OCT+ while held keeps it.</li>
   </ol>
   <div class="figs">
     <figure class="fig"><canvas data-scr="17b_grid_lock"></canvas><figcaption>A lock being set: the locked knob in reverse, LOCK under the value.</figcaption></figure>
-    <figure class="fig"><canvas data-scr="14_lfo"></canvas><figcaption>LFO: all three on one page, each wave cabled to what it moves, live.</figcaption></figure>
   </div>
   <h2 id="locks">Parameter locks</h2>
   <p>Hold a step in GRID and turn any of the four knobs, on any page: the value is locked to that step and plays for it alone. The Monomachine's way of making one track sound like many.</p>
@@ -486,9 +485,9 @@
   </ul>
   <h2 id="lfos">LFOs</h2>
   <div class="figs">
-    <figure class="fig"><canvas data-scr="14b_lfo_cycle"></canvas><figcaption>LFO 1: its target, wave, SPD as a cycle's time, DPTH.</figcaption></figure>
+    <figure class="fig"><canvas data-scr="14b_lfo_cycle"></canvas><figcaption>The editor: the selected LFO live, its active row on the knobs and the other row below.</figcaption></figure>
   </div>
-  <p>Three per track. LFO, LFO again and LFO again give each one's DEST, WAVE, SPD and DPTH; a fourth press their rest, TRCK, TRIG, MULT and PHAS. On LFO's pages SELECT picks LFO 1, 2 or 3.</p>
+  <p>Three per track. Press LFO for the editor; each tap while there advances to the next LFO, cycling 1, 2, 3. The selected LFO's live view stays on screen, and its number is named. The knob strip shows the selected parameter row, DEST WAVE SPD DPTH or TRCK TRIG MULT PHAS; below it, the other row appears. ALGORITHM switches which row the knobs edit, and which row appears below. SELECT changes the track in view, as on the other pages. The parameter meanings and ranges are unchanged.</p>
   <ul>
     <li><b>GLO + LFO:</b> the next knob you turn, on any page of any track, is what the LFO moves (the track's first free LFO, or the one in view). The LED blinks until you turn one; 10 s, or LFO, lets it go. A knob an LFO moves shows a marker swinging under its picture.</li>
     <li><b>TRCK and DEST:</b> which track and parameter it moves. <b>WAVE</b> its shape. <b>TRIG</b> what a trig does to it: FREE runs on, TRIG starts it over, HOLD samples it until the next trig, ONE runs one cycle, HALF half a cycle. <b>PHAS</b> where it starts.</li>
@@ -597,6 +596,7 @@
     <li>Hold HOME and press REC: the open pattern is copied. Tap an empty pattern's key and press PLAY: pasted there, and open.</li>
     <li>Still holding HOME, press SEQ: its steps clear, its six sounds stay. Write the next part.</li>
     <li>Playing, turn PRESETS on HOME, or hold HOME and tap a key: the next part starts at the end of the bar. The same key again before it: now.</li>
+    <li>For a repeating chain, double-tap HOME to latch it. Hold one white key, press other pattern keys in order, then release all: the chain starts and repeats. One white key alone selects a pattern normally. A chain holds up to 32 patterns and is replaced by the next chain or single-pattern selection; it is not saved.</li>
     <li>Mute and unmute tracks with GLO + white 1–6: each change lands on the next bar.</li>
   </ol>
   <div class="figs">
@@ -606,6 +606,7 @@
   <ul>
     <li><b>PRESETS</b> on HOME and GLO: at once when stopped, at the end of the bar while playing.</li>
     <li><b>HOME held:</b> white 1–16 the bank's patterns, black 1–4 the bank (A to D). Each opens (playing: queued for the bar's end) and is picked.</li>
+    <li><b>HOME latched:</b> a single white key selects or queues one pattern. To chain, hold a white key and press further pattern keys before releasing the first; each press appends that pattern in order, including repeats. To repeat the first pattern, release its key while another chain key is still held, then tap it again. Release all white keys to start the repeating chain. Its pattern keys and popup dots stay marked while it is selected. Up to 32 entries; a single-pattern selection or a new chain replaces it. The chain is temporary and is not saved.</li>
   </ul>
   <h2 id="copy">Copy, paste, clear</h2>
   <table>
@@ -673,7 +674,7 @@
   <p>Tap GLO, SEQ, HOME or FX twice, quickly: the layer stays as if you held it. Its button blinks and its map says LATCHED. The keys and the knobs are the layer's; copy, paste and clear still want the button held. Tap it again, or any other page button, to let go (FX's stays: below).</p>
   <ul>
     <li>GLO latched: mutes, solos, the fill and the tap tempo under one hand.</li>
-    <li>HOME latched: patterns picked and queued as you play.</li>
+    <li>HOME latched: patterns picked and queued as you play; hold one white key and press others to build a repeating chain of up to 32 patterns. Re-press a pattern key while another chain key is held to repeat it.</li>
     <li>FX latched: PERFORM with both hands on the keys, and on every page (below).</li>
     <li>SEQ latched: the tools and the sequencer's knobs.</li>
   </ul>
@@ -684,11 +685,12 @@
 
 <article id="projects" data-group="Make a song">
   <h1>Save, undo, share</h1>
-  <p class="sub">SAVE keeps the pattern; held, the project. GLO + OCT− undoes.</p>
+  <p class="sub">On the FM-1, SAVE commits the current pattern; hold SAVE then press OCT+ to commit the project. GLO + OCT− undoes.</p>
   <ol class="steps">
-    <li>SAVE: the pattern as it is. What you play is a working copy until then.</li>
+    <li>SAVE: commit the current pattern. Other pattern edits remain unsaved working copies.</li>
     <li>GLO + SAVE: back to the last saved version.</li>
-    <li>Hold SAVE: the whole project.</li>
+    <li>FM-1: hold SAVE, then press OCT+ to confirm saving the whole project. OCT− cancels; unsaved pattern edits are lost on restart.</li>
+    <li>Browser: hold SAVE to keep the whole project.</li>
     <li>GLO + OCT− undoes the last copy, paste, clear, INIT, reload or step tool; GLO + OCT+ does it again.</li>
   </ol>
   <h2 id="project">Projects</h2>
@@ -779,13 +781,13 @@
       <tr><td>HOME</td><td>HOME</td><td>Pick patterns (below)</td></tr>
       <tr><td>EDIT</td><td>SYN, then its next pages</td><td>The track's sound (below)</td></tr>
       <tr><td>ENV, SEL, ARP</td><td>AMP, FILT, ARP; pressed again, the next page (ARP: GRIDS, LANES); ARP twice: the arp's HOLD (on POLY, the chord's)</td><td>A second: its card</td></tr>
-      <tr><td>FX</td><td>FX, then its next pages</td><td>PERFORM (<a href="#perform">Play it live</a>)</td></tr>
-      <tr><td>LFO</td><td>LFO, then its next pages</td><td>The knobs come back when let go</td></tr>
+      <tr><td>FX</td><td>One FX editor; ALGORITHM selects its parameter set</td><td>PERFORM (<a href="#perform">Play it live</a>)</td></tr>
+      <tr><td>LFO</td><td>LFO editor; tap again to cycle 1–3</td><td>The knobs come back when let go</td></tr>
       <tr><td>GLO</td><td>GLO, then its next pages</td><td>FUNC: the combinations below</td></tr>
       <tr><td>SEQ</td><td>GRID: the keys become the steps; again, notes</td><td>The step tools (below)</td></tr>
       <tr><td>PLAY</td><td>Start, stop</td><td>A second: its card</td></tr>
       <tr><td>REC</td><td>Record (playing: live; stopped: step entry, then PLAY: Ready, the first note starts it)</td><td>FILL; with SEQ, clear the track (below)</td></tr>
-      <tr><td>SAVE</td><td>Keep the pattern</td><td>Keep the project</td></tr>
+      <tr><td>SAVE</td><td>Keep the pattern</td><td>FM-1: hold, then OCT+ to confirm. Browser: hold to keep the project.</td></tr>
       <tr><td>OCT− OCT+</td><td>The track in view's octave; in GRID the page; a held step's ratchet. In a question, NO and YES</td><td>OCT− and a knob: that knob back to its INIT. A second alone: its card</td></tr>
     </tbody>
   </table>
@@ -888,15 +890,18 @@
   </table>
   <h2>Cards and lights</h2>
   <p>Hold SEL, ENV, ARP, PLAY, OCT− or OCT+ a second, touching nothing else, and the screen shows what it does alone and with the others; letting go then does nothing more.</p>
-  <p>The keys light for the layer held: with GLO, white 1–6 for the tracks heard and 9–14 for those soloed, POLY or MONO for the track in view; with HOME, the bank's patterns (lit used, the open one winking, the queued one blinking) and the bank on the black keys; with FX, the effects on; with SEQ, the eight tools. In GRID, steps with a trig are lit, the playhead too.</p>
+  <p>The keys light for the layer held: with GLO, white 1–6 for the tracks heard and 9–14 for those soloed, POLY or MONO for the track in view; with HOME, the open pattern winks, the queued one blinks, and picked or chain patterns stay lit, regardless of their names; the black keys show the bank. With FX, the effects on; with SEQ, the eight tools. In GRID, steps with a trig are lit, the playhead too.</p>
   <h2>Knobs that act</h2>
   <table>
     <thead><tr><th>Where</th><th>Knob</th><th>Does</th></tr></thead>
     <tbody>
       <tr><td>SYN &gt; SND</td><td>SLOT LOAD SAVE CAT</td><td>The sound library (<a href="#library">Shape a sound</a>). SAVE over a sound asks.</td></tr>
+      <tr><td>GLO &gt; NAME</td><td>KNOB 1, KNOB 2, DEL</td><td>Rename the open pattern: KNOB 1 moves through the name and one append position; it stops at the end (position 7 at most). KNOB 2 picks a letter, number or space; counter-clockwise DEL removes the last character and moves the position left, stopping at 1.</td></tr>
       <tr><td>GLO &gt; SET</td><td>WIPE</td><td>Asks, then every pattern INIT; the sound library kept.</td></tr>
-      <tr><td>GLO &gt; SET (FM-1)</td><td>DEMO</td><td>Asks, then bank A's four demos back in A01–A04; A05–A16 and banks B–D kept.</td></tr>
-      <tr><td>GLO &gt; SET (browser)</td><td>PROJ LOAD</td><td>Pick a project with PROJ; LOAD asks, then loads it.</td></tr>
+      <tr><td>GLO &gt; COLOR</td><td>PALT, GLOW, SCRN</td><td>KNOB 1 chooses the FM-1's ink/paper palette; KNOB 2 sets idle button brightness from 0 to 255 (default 64); KNOB 3 switches between light and dark display.</td></tr>
+      <tr><td>GLO &gt; PLAY</td><td>MUTE, REST, MUTE, VIEW / MOTN</td><td>KNOB 1 sets whether mutes wait for the bar; KNOB 2 chooses the FM-1 CPU guard's first track to rest; KNOB 3 chooses per-pattern or shared mutes. KNOB 4 is VIEW on the FM-1: DYN keeps HOME live; STAT pauses HOME redraws while playing. Where projects are enabled, KNOB 4 remains MOTN.</td></tr>
+      <tr><td>GLO &gt; SET (FM-1)</td><td>WIPE, DEMO, MOTN</td><td>KNOBS 1–3: asks to INIT every pattern; asks to restore bank A's four demos; sets screen motion.</td></tr>
+      <tr><td>GLO &gt; SET (browser)</td><td>PROJ, LOAD, WIPE</td><td>KNOBS 1–3: pick a project; LOAD asks, then loads it; WIPE asks to INIT every pattern.</td></tr>
     </tbody>
   </table>
 </article>
@@ -909,14 +914,15 @@
 
 <article id="parameters" data-group="Reference">
   <h1>Every parameter</h1>
-  <p class="sub">Every page and its knobs, read off the firmware. A button opens its page; pressed again it turns to the page's next four knobs. A machine's own A–H are in <a href="#machines">Machines</a>.</p>
+  <p class="sub">Every page and its knobs, read off the firmware. A button opens its page; ALGORITHM cycles SYN, AMP, FILT, ARP and GLO pages, or selects FX's parameter set. A machine's own A–H are in <a href="#machines">Machines</a>.</p>
   <div class="figs">
     <figure class="fig"><canvas data-scr="05_syn_card"></canvas><figcaption>SYN: the machine's card, and its first four knobs.</figcaption></figure>
     <figure class="fig"><canvas data-scr="09_amp"></canvas><figcaption>AMP: the envelope drawn as it shapes the note.</figcaption></figure>
-    <figure class="fig"><canvas data-scr="11_fx_eq"></canvas><figcaption>FX: EQ, rate reduction, delay time.</figcaption></figure>
+    <figure class="fig"><canvas data-scr="11_fx_eq"></canvas><figcaption>FX: the active set in the top knob strip, with the other three sets' icons and labels below.</figcaption></figure>
     <figure class="fig"><canvas data-scr="15_glo_time"></canvas><figcaption>GLO, TIME: tempo, swing, length, accent.</figcaption></figure>
   </div>
   <h2 id="pages">The pages</h2>
+  <p>On the FM-1, GLO &gt; MIX shows all six tracks' LVL, PAN, DSND and VERB values together; MOD is not on this page. SELECT chooses the track; KNOB 1–4 edit those four parameters. LVL and VERB use vertical bargraphs; PAN and DSND use dials. The selected row shows all full-size 20 px parameter icons starting 5 px above the row; the other rows show values only, aligned with their T1–T6 labels. The selected row is inverted, and the standard footer remains while the usual header is hidden.</p>
   <div data-pages></div>
   <h2>Every knob</h2>
   <div data-params></div>
@@ -995,7 +1001,7 @@
 <script src="switch.js?v=2"></script>
 <script src="ui.js?v=1"></script>
 <script src="panel.js?v=2"></script>
-<script src="changelog.js?v=63"></script>
-<script src="manual.js?v=70"></script>
+<script src="changelog.js?v=96"></script>
+<script src="manual.js?v=78"></script>
 </body>
 </html>

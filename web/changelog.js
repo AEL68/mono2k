@@ -7,6 +7,77 @@ window.M2K_KINDS = {
 };
 window.M2K_CHANGES = [
   {
+    date: "2026-12-06", title: "Complete LFO controls in the Patch Editor",
+    items: [
+      ["workflow", "Each of LFO 1, 2 and 3 now has its own full set of eight controls, with no repeated parameters."],
+    ],
+  },
+  {
+    date: "2026-12-03", title: "Install the Patch Editor as an app",
+    items: [
+      ["web", "Install the Patch Editor from Edge or Chrome to open it in its own window. After loading once online, the editor, saves, and audio engine are available offline too; Play and audition still start from the Start button."],
+    ],
+  },
+  {
+    date: "2026-12-03", title: "Read sequencer patterns in the Patch Editor",
+    items: [
+      ["sequencer", "The Patch Editor now shows the open pattern's 64 steps in four pages, across all six tracks. Each step identifies its note, accent, slide, condition, ratchets, trig type and parameter locks; selecting one lists every lock and its formatted value. Track speed, lane, length, chance, POLY voices, mute state and the pattern's tempo, swing, length and accent amount are visible too. The view is read-only."],
+    ],
+  },
+  {
+    date: "2026-12-03", title: "FM-1 battery and HOME display",
+    items: [
+      ["screen", "The GLO header's three-tag battery icon is 16 × 10 px: wider for readability, but short enough to fit the header. Its ADC reading refreshes at most every two minutes while GLO is active."],
+      ["workflow", "GLO > PLAY, KNOB 4 VIEW: DYN keeps HOME live; STAT pauses HOME redraws during playback to save screen CPU. Other builds keep MOTN there."],
+    ],
+  },
+  {
+    date: "2026-12-02", title: "Menu navigation, GLO MIX and battery indicator",
+    items: [
+      ["workflow", "Turn ALGORITHM to cycle SYN, AMP, FILT, ARP and GLO pages; each section button still cycles them too. On HOME, ALGORITHM selects the machine."],
+      ["workflow", "On the LFO editor, ALGORITHM switches between MOVEMENT and SETUP; SELECT now changes the track as it does on other pages."],
+      ["workflow", "FX is one editor with no effect drawings: the active set stays in the top knob strip, while the other three sets appear below as rows of parameter icons and labels; ALGORITHM cycles sets and SELECT changes the track."],
+      ["screen", "GLO > MIX shows LVL, PAN, DSND and VERB; full-size icons start 5 px above the selected row, and inactive-row values align with their T1–T6 labels."],
+      ["screen", "The GLO header has a three-tag battery indicator. It uses smoothed SARADC readings from the battery divider when the key scan is not using the converter, with the measured low threshold (520) and full reading (593)."],
+    ],
+  },
+  {
+    date: "2026-11-27", title: "HOME chains, GLO controls and selection feedback",
+    items: [
+      ["screen", "Move SCRN from GLO > SET to GLO > COLOR on KNOB 3; switch between light and dark there."],
+      ["sequencer", "Double-tap HOME to latch it. Hold one white pattern key and press more keys in order; re-press a pattern while another chain key is held to add it again. Release all keys to start the repeating chain of up to 32 entries."],
+      ["workflow", "A single pattern selection still queues normally and ends the current chain. A chain's pattern keys and popup dots stay marked until the chain is replaced; a new chain replaces the previous one, and chains are not saved."],
+      ["fixes", "HOME: unselected patterns no longer light just because their name differs from INIT; the open, queued, picked and active-chain indicators remain."],
+      ["workflow", "GLO > SET controls shift forward: WIPE, DEMO and MOTN on the FM-1; PROJ, LOAD and WIPE in the browser."],
+    ],
+  },
+  {
+    date: "2026-11-21", title: "Name patterns from GLO",
+    items: [
+      ["workflow", "GLO > NAME: KNOB 1 moves through the existing name and one append position, up to position 7. KNOB 2 chooses a letter, number or space, and counter-clockwise DEL removes the last character and moves the position left, stopping at 1. The centered name is shown in a rounded frame."],
+    ],
+  },
+  {
+    date: "2026-11-21", title: "Soft idle glow for the FM-1 buttons",
+    items: [
+      ["screen", "All 12 menu buttons and both OCT buttons glow softly when idle, then come up full when selected or pressed. The browser panel shows the same soft and full states."],
+      ["workflow", "GLO > COLOR, KNOB 2 GLOW: adjust the idle button brightness from 0 to 255; new settings start at 64."],
+    ],
+  },
+  {
+    date: "2026-11-21", title: "A six-second MONO2K logo at startup",
+    items: [
+      ["screen", "On power-on, the MONO2K logo stays by itself on screen for six seconds before HOME. Press any panel button to skip the intro; keys and knobs won't skip it."],
+    ],
+  },
+  {
+    date: "2026-11-21", title: "LFO editor: cycle three LFOs in place",
+    items: [
+      ["workflow", "Tap LFO in its editor to cycle LFO 1, 2 and 3. SELECT switches between MOVEMENT and SETUP."],
+      ["screen", "The selected LFO's number, live view and unselected parameter row share one editor."],
+    ],
+  },
+  {
     date: "2026-11-20", title: "MONO2K 1.13: whole attacks, chords from a step key",
     items: [
       ["sound", "1.13: Every note's attack starts from silence and runs its whole time, however soon it follows the last. A long ATK came in short on a note played while the last still rang. The old note fades out in 3 ms first, so there's no click. With PORT up, overlapping keys still glide with no new attack."],

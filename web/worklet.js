@@ -22,7 +22,16 @@ class Mono2k extends AudioWorkletProcessor {
       machines.push(x.w_machine_of(t));
       kits.set(new Uint8Array(x.memory.buffer, x.w_kit(t), n), t * n);
     }
-    this.port.postMessage({ t: "kit", pat: x.w_cur_pattern(), machines, kits, n });
+    const sequence = x.w_sequence
+      ? new Uint8Array(x.memory.buffer, x.w_sequence(), x.w_sequence_size()).slice()
+      : null;
+    const shape = sequence ? {
+      tracks: x.w_sequence_tracks(), steps: x.w_sequence_steps(), locks: x.w_sequence_locks(),
+      globalFields: 4, trackFields: 6,
+    } : null;
+    const transfer = [kits.buffer];
+    if (sequence) transfer.push(sequence.buffer);
+    this.port.postMessage({ t: "kit", pat: x.w_cur_pattern(), machines, kits, n, sequence, shape }, transfer);
   }
 
   names() {

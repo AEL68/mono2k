@@ -10,6 +10,39 @@
   const css = () => getComputedStyle(document.documentElement);
   const hex = (c) => { const m = c.replace("#", ""); return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)]; };
   const status = (s, toast) => { $("ed-status").textContent = s; if (toast && window.M2K_UI) window.M2K_UI.toast(s); };   /* a save: a toast too (ui.js), the line being out of sight */
+  const appStatus = $("ed-app-status"), installButton = $("ed-install");
+  let installPrompt = null;
+  const appMessage = (message) => { appStatus.textContent = message; appStatus.hidden = false; };
+  if (window.matchMedia("(display-mode: standalone)").matches) installButton.hidden = true;
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    installButton.hidden = true;
+    appMessage("MONO2K Patch Editor is installed. Reopen it from your apps.");
+  });
+  installButton.addEventListener("click", async () => {
+    if (!installPrompt) {
+      appMessage("Install from the Edge or Chrome menu. The app requires HTTPS or localhost.");
+      return;
+    }
+    const prompt = installPrompt;
+    installPrompt = null;
+    try {
+      await prompt.prompt();
+      const { outcome } = await prompt.userChoice;
+      appMessage(outcome === "accepted" ? "MONO2K Patch Editor is installing." : "Installation dismissed.");
+      if (outcome === "accepted") installButton.hidden = true;
+    } catch (e) {
+      appMessage("Could not open the install prompt: " + e.message);
+    }
+  });
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("editor-sw.js", { scope: "./", updateViaCache: "none" })
+      .catch((e) => appMessage("Offline app support could not start: " + e.message));
+  }
 
   /* the saves: this browser's, shared with the emulator page, or the FM-1's patterns read over the link, kept apart */
   const STORE_KEY = "mono2k.store.v2", FM1_KEY = "mono2k.fm1.v1", SESSION_KEY = "mono2k.editor.session", WHEN_KEY = "mono2k.fm1.when";
@@ -36,6 +69,7 @@
 
   let pre = null, wasmBytes = null, node = null, ctx = null;
   let kit = null, n = 0, machines = [0, 0, 0, 0, 0, 0], trk = 0, curPat = -1, playing = false, oct = 0;
+  let sequenceData = null, sequenceShape = null, seqPage = 0, seqStep = 0;
   let midiOut = null, midiAccess = null;
   const send = (m) => { if (node) node.port.postMessage(m); };
 
@@ -44,6 +78,7 @@
   function blocks() {
     const x = pre;
     const knobs = (page, subs, only) => subs.flatMap((sub) => [0, 1, 2, 3].map((k) => x.w_kcode(page, sub, k))).filter((c) => c >= 0 && c < 255 && (!only || only.includes(c)));
+    const lfoKnobs = (lfo) => Array.from({ length: 8 }, (_, k) => x.w_lfo_code(lfo, k));
     const LEVL = x.w_kcode(PG.HOME, 0, 0), PTCH = x.w_kcode(PG.HOME, 0, 1);
     return [
       ["SYN", "EDIT", knobs(PG.SYN, [0, 1])],
@@ -51,17 +86,17 @@
       ["AMP", "ENV", knobs(PG.AMP, [0, 1, 2])],
       ["FILTER", "SEL", knobs(PG.FILT, [0, 1, 2])],
       ...[0, 1, 2, 3].map((sub) => [cstr(x, x.w_page_label(PG.FX, sub)), "FX", knobs(PG.FX, [sub])]),
-      ...[0, 1, 2].map((l) => [`LFO ${l + 1}`, "LFO", knobs(PG.LFO, [2 * l, 2 * l + 1])]),
+      ...[0, 1, 2].map((l) => [`LFO ${l + 1}`, "LFO", lfoKnobs(l)]),
       ["ARP", "ARP", knobs(PG.ARP, [0])],
     ];
   }
   /* a control's short and long name, as the screen has them for this track's machine */
   const names = (code) => {
     const x = pre;
-    for (const [page, subs] of [[PG.SYN, [0, 1]], [PG.HOME, [0]], [PG.AMP, [0, 1, 2]], [PG.FILT, [0, 1, 2]], [PG.FX, [0, 1, 2, 3]], [PG.LFO, [0, 1, 2, 3, 4, 5]], [PG.ARP, [0]]])
+    for (const [page, subs] of [[PG.SYN, [0, 1]], [PG.HOME, [0]], [PG.AMP, [0, 1, 2]], [PG.FILT, [0, 1, 2]], [PG.FX, [0, 1, 2, 3]], [PG.ARP, [0]]])
       for (const sub of subs) for (let k = 0; k < 4; k++)
         if (x.w_kcode(page, sub, k) === code) return [cstr(x, x.w_knob(page, sub, machines[trk], k)), cstr(x, x.w_kname(page, sub, machines[trk], k))];
-    return ["", ""];
+    return [cstr(x, x.w_param_s4(trk, code)), cstr(x, x.w_param_name(trk, code))];
   };
   const val = (code) => kit[trk * n + code];
   const label = (code, v) => cstr(pre, pre.w_fmt(trk, code, v));
@@ -87,6 +122,126 @@
       }).join("");
       return rows ? `<section class="ecard"><h3>${esc(title)}<span>${esc(btn)}</span></h3>${rows}</section>` : "";
     }).join("");
+    renderSequence();
+  }
+
+  const seqByte = (offset) => sequenceData[offset];
+  const seqStepData = (t, s) => {
+    const o = sequenceShape.globalFields + sequenceShape.tracks * sequenceShape.trackFields +
+      (t * sequenceShape.steps + s) * 4;
+    return { note: seqByte(o), flags: seqByte(o + 1), cond: seqByte(o + 2), ratchet: seqByte(o + 3) };
+  };
+  function renderSequence() {
+    const section = $("ed-seq");
+    if (!sequenceData || !sequenceShape || !pre.w_seq_code) {
+      section.hidden = false;
+      $("ed-seq-meta").textContent = "";
+      $("ed-seq-grid").innerHTML = "<caption>Sequencer data is unavailable. Rebuild the browser firmware to enable this view.</caption>";
+      $("ed-seq-pages").textContent = "";
+      $("ed-seq-detail").textContent = "";
+      return;
+    }
+    const { tracks, steps, locks, globalFields, trackFields } = sequenceShape;
+    const metaBytes = globalFields + tracks * trackFields;
+    const lockOffset = metaBytes + tracks * steps * 4;
+    if (sequenceData.length !== lockOffset + locks * 4 || tracks !== 6 || steps !== 64 || globalFields !== 4 || trackFields !== 6) {
+      section.hidden = false;
+      $("ed-seq-meta").textContent = "";
+      $("ed-seq-grid").innerHTML = "<caption>Sequencer data is unavailable for this core. Refresh the editor after updating the browser firmware.</caption>";
+      $("ed-seq-pages").textContent = "";
+      $("ed-seq-detail").textContent = "";
+      return;
+    }
+    section.hidden = false;
+    const locksAt = Array.from({ length: tracks }, () => Array.from({ length: steps }, () => []));
+    for (let i = 0; i < locks; i++) {
+      const o = lockOffset + i * 4, t = seqByte(o), s = seqByte(o + 1);
+      if (t < tracks && s < steps) locksAt[t][s].push({ code: seqByte(o + 2), value: seqByte(o + 3) });
+    }
+    const valueAt = (field, t) => field < globalFields ? seqByte(field) : seqByte(globalFields + t * trackFields + field - globalFields);
+    const fieldHTML = (field, t) => {
+      const code = pre.w_seq_code(field, t);
+      if (code < 0) return "";
+      const name = cstr(pre, pre.w_param_name(t, code));
+      const value = cstr(pre, pre.w_fmt(t, code, valueAt(field, t)));
+      return `<span><b>${esc(name)}</b> ${esc(value)}</span>`;
+    };
+    $("ed-seq-meta").innerHTML = [0, 1, 2, 3].map((f) => fieldHTML(f, trk)).join("");
+    const pageCount = Math.ceil(steps / 16);
+    if (seqPage >= pageCount) seqPage = pageCount - 1;
+    const pageStart = seqPage * 16, pageEnd = Math.min(steps, pageStart + 16);
+    $("ed-seq-pages").innerHTML = Array.from({ length: pageCount }, (_, p) =>
+      `<button class="btn btn--outline btn--sm" type="button" data-seq-page="${p}" aria-pressed="${p === seqPage}">` +
+      `${p * 16 + 1}–${Math.min(steps, (p + 1) * 16)}</button>`).join("");
+    const noteName = (note) => NOTE[note % 12] + (Math.floor(note / 12) - 1);
+    const describe = (t, s, st, stepLocks) => {
+      const parts = [`T${t + 1} step ${s + 1}`];
+      if (st.flags & 1) {
+        parts.push(noteName(st.note), cstr(pre, pre.w_seq_condition(st.cond)) || "Unknown condition");
+        parts.push(cstr(pre, pre.w_seq_type(st.flags)));
+        parts.push(`${st.ratchet > 1 ? st.ratchet : 1} hit${st.ratchet > 1 ? "s" : ""}`);
+        if (st.flags & 2) parts.push("accent");
+        if (st.flags & 4) parts.push("slide");
+        const span = pre.w_seq_span(t, s);
+        if (span) parts.push(`${span} step custom length`);
+      } else if (stepLocks.length) parts.push("trigless lock");
+      else parts.push("empty");
+      if (stepLocks.length) parts.push(`${stepLocks.length} parameter lock${stepLocks.length === 1 ? "" : "s"}`);
+      return parts.join(", ");
+    };
+    const headers = Array.from({ length: pageEnd - pageStart }, (_, i) =>
+      `<th scope="col">${pageStart + i + 1}</th>`).join("");
+    const rows = Array.from({ length: tracks }, (_, t) => {
+      const meta = globalFields + t * trackFields, mute = seqByte(meta + 5);
+      const lane = (seqByte(meta + 1) * 4) >> 7;
+      const trackLength = lane ? seqByte(2) : seqByte(meta + 2) || seqByte(2);
+      const metaLabels = ["SPD", "LANE", "TLEN", "PROB", "VOIC"];
+      const params = [4, 5, 6, 7, 8].map((f, i) => {
+        const code = pre.w_seq_code(f, t);
+        return `${metaLabels[i]} ${cstr(pre, pre.w_fmt(t, code, valueAt(f, t)))}`;
+      }).join(" · ");
+      const label = cstr(pre, pre.w_mi(machines[t], 0));
+      const head = `<th scope="row"><button class="ed__seqtrack${mute ? " is-muted" : ""}" type="button" data-seq-track="${t}" aria-pressed="${t === trk}">` +
+        `<strong><span>T${t + 1} · ${esc(label)}</span>${mute ? "<span>MUTED</span>" : ""}</strong><small title="${esc(params)}">${esc(params)}</small></button></th>`;
+      const cells = Array.from({ length: pageEnd - pageStart }, (_, i) => {
+        const s = pageStart + i, st = seqStepData(t, s), stepLocks = locksAt[t][s];
+        const trig = !!(st.flags & 1), marks = [];
+        if (trig && (st.flags & 2)) marks.push("A");
+        if (trig && (st.flags & 4)) marks.push("S");
+        if (trig && st.cond !== 0) marks.push("C");
+        if (trig && st.ratchet > 1) marks.push("R");
+        if (trig && (st.flags & 56)) marks.push("T");
+        if (stepLocks.length) marks.push(`L${stepLocks.length}`);
+        const note = trig ? noteName(st.note) : stepLocks.length ? "LOCK" : "·";
+        const selected = t === trk && s === seqStep;
+        const past = s >= trackLength;
+        const aria = describe(t, s, st, stepLocks) + (past ? ", beyond this track's length" : "");
+        return `<td${past ? ' class="is-past"' : ""}><button class="ed__seqstep${trig ? " is-hit" : stepLocks.length ? " is-lockonly" : ""}" ` +
+          `type="button" data-seq-track="${t}" data-seq-step="${s}" aria-label="${esc(aria)}" aria-pressed="${selected}" title="${esc(aria)}">` +
+          `<span>${esc(note)}</span><span class="ed__seqmarks">${marks.map((m) => `<i>${esc(m)}</i>`).join("")}</span></button></td>`;
+      }).join("");
+      return `<tr>${head}${cells}</tr>`;
+    }).join("");
+    $("ed-seq-grid").innerHTML = `<thead><tr><th scope="col">Track / step</th>${headers}</tr></thead><tbody>${rows}</tbody>`;
+    const selected = seqStepData(trk, seqStep), selectedLocks = locksAt[trk][seqStep];
+    const isTrig = !!(selected.flags & 1);
+    const facts = [];
+    if (isTrig) {
+      facts.push(`NOTE ${noteName(selected.note)}`);
+      facts.push(`CONDITION ${cstr(pre, pre.w_seq_condition(selected.cond)) || "UNKNOWN"}`);
+      facts.push(`TRIG ${cstr(pre, pre.w_seq_type(selected.flags))}`);
+      facts.push(`RATCHET ×${selected.ratchet > 1 ? selected.ratchet : 1}`);
+      if (selected.flags & 2) facts.push("ACCENT");
+      if (selected.flags & 4) facts.push("SLIDE");
+      const span = pre.w_seq_span(trk, seqStep);
+      if (span) facts.push(`LENGTH ${span} STEPS`);
+    } else facts.push(selectedLocks.length ? "TRIGLESS LOCK" : "NO TRIG");
+    const lockList = selectedLocks.slice().sort((a, b) => a.code - b.code).map((l) =>
+      `<li><span>${esc(cstr(pre, pre.w_param_name(trk, l.code)))}</span><code>${esc(cstr(pre, pre.w_fmt(trk, l.code, l.value)))}</code></li>`).join("");
+    $("ed-seq-detail").innerHTML = `<h3 class="label">T${trk + 1} · STEP ${seqStep + 1}</h3>` +
+      `<div class="ed__stepfacts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>` +
+      (selectedLocks.length ? `<p class="label">PARAMETER LOCKS · ${selectedLocks.length}</p><ul class="ed__steplocks">${lockList}</ul>` :
+        `<p class="small muted">No parameter locks on this step.</p>`);
   }
   function drawMark() {
     const cv = $("ed-mark"), g = cv.getContext("2d"), img = g.createImageData(72, 72);
@@ -119,6 +274,25 @@
     const b = ev.target.closest("[data-t]");
     if (!b) return;
     trk = +b.dataset.t;
+    render();
+  });
+  $("ed-seq-pages").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-seq-page]");
+    if (!b) return;
+    seqPage = +b.dataset.seqPage;
+    renderSequence();
+  });
+  $("ed-seq-grid").addEventListener("click", (ev) => {
+    const cell = ev.target.closest("[data-seq-step]");
+    if (cell) {
+      trk = +cell.dataset.seqTrack;
+      seqStep = +cell.dataset.seqStep;
+      render();
+      return;
+    }
+    const row = ev.target.closest("[data-seq-track]");
+    if (!row) return;
+    trk = +row.dataset.seqTrack;
     render();
   });
   $("ed-machine").addEventListener("change", (ev) => {
@@ -433,7 +607,7 @@
 
   // -------------------------------------------------------------------------------------------- the core
   async function boot() {
-    const r = await fetch("m2k.wasm?v=124");
+    const r = await fetch("m2k.wasm?v=130");
     wasmBytes = await r.arrayBuffer();
     pre = new WebAssembly.Instance(new WebAssembly.Module(wasmBytes), {}).exports;
     if (pre._initialize) pre._initialize();
@@ -450,7 +624,7 @@
       if (!pre) await boot();
       try { ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" }); }
       catch (e) { ctx = new AudioContext({ latencyHint: "interactive" }); }
-      await ctx.audioWorklet.addModule("worklet.js?v=35");
+      await ctx.audioWorklet.addModule("worklet.js?v=36");
       node = new AudioWorkletNode(ctx, "mono2k", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       node.connect(ctx.destination);
       node.port.onmessage = (ev) => {
@@ -463,6 +637,7 @@
           if (pl !== playing) { playing = pl; $("ed-play").setAttribute("aria-pressed", String(pl)); $("ed-play").textContent = pl ? "Stop" : "Play"; }
         } else if (m.t === "kit") {
           kit = m.kits; n = m.n; machines = m.machines; curPat = m.pat;
+          sequenceData = m.sequence; sequenceShape = m.shape;
           $("ed-pattern").value = String(curPat);
           render();
         } else if (m.t === "names") {

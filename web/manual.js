@@ -96,7 +96,7 @@
   }
   $$("canvas[data-scr]").forEach((cv) => {
     const n = cv.dataset.scr;
-    if (!shots.has(n)) { const im = new Image(); im.src = at(`manual/${n}.png`); shots.set(n, im); }
+    if (!shots.has(n)) { const im = new Image(); im.src = at(`manual/${n}.png?v=83`); shots.set(n, im); }
     const im = shots.get(n);
     if (im.complete) drawScreen(cv); else im.addEventListener("load", () => drawScreen(cv));
     cv.setAttribute("role", "img");
@@ -172,7 +172,7 @@
   };
   const cstr = (x, p) => { const m = new Uint8Array(x.memory.buffer); let s = ""; while (m[p]) s += String.fromCharCode(m[p++]); return s; };
   async function firmware() {
-    const r = await fetch(at("m2k.wasm?v=124"));
+    const r = await fetch(at("m2k.wasm?v=130"));
     const x = new WebAssembly.Instance(new WebAssembly.Module(await r.arrayBuffer()), {}).exports;
     if (x._initialize) x._initialize();
     x.w_init(2000);
@@ -209,15 +209,15 @@
     }
     /* the pages and their knobs, as the panel names them */
     const P = { HOME: 0, SYN: 1, AMP: 2, FILT: 3, FX: 4, LFO: 5, ARP: 6, GLO: 7 };
-    const knobs = (page, subs) => page < 0 ? subs : subs.flatMap((sub) => [0, 1, 2, 3].map((k) => ({ s4: cstr(x, x.w_knob(page, sub, 0, k)), name: cstr(x, x.w_kname(page, sub, 0, k)) }))).filter((r) => r.name);   /* (page -1: knobs as listed) */
+    const knobs = (page, subs) => page < 0 ? subs : subs.flatMap((sub) => Array.from({ length: page === P.LFO && sub === 0 ? 8 : 4 }, (_, k) => ({ s4: cstr(x, x.w_knob(page, sub, 0, k)), name: cstr(x, x.w_kname(page, sub, 0, k)) }))).filter((r) => r.name);   /* (page -1: knobs as listed) */
     const rows = (page, subs) => knobs(page, subs).map((r) => `<tr><td>${esc(r.s4)}</td><td>${esc(r.name.toLowerCase().replace(/^./, (c) => c.toUpperCase()))}</td></tr>`).join("");
     const BLOCKS = [
       ["HOME", "HOME", P.HOME, [0]], ["AMP", "ENV", P.AMP, [0, 1, 2]], ["FILTER", "SEL", P.FILT, [0, 1, 2]],
       ...[0, 1, 2, 3].map((sub) => [cstr(x, x.w_page_label(P.FX, sub)), "FX", P.FX, [sub]]),
-      ...[0, 1, 2].map((l) => [`LFO ${l + 1}`, "LFO", P.LFO, [l, l + 3]]),
+      ["LFO parameters", "LFO", P.LFO, [0]],
       ["ARP", "ARP", P.ARP, [0]],
       ["ARP on POLY", "ARP", -1, [{ s4: "MODE", name: "ARP MODE" }, { s4: "VOIC", name: "POLY VOICES" }, { s4: "GATE", name: "GATE LENGTH" }]],
-      ...Array.from({ length: x.w_subs(P.GLO) }, (_, sub) => [cstr(x, x.w_page_label(P.GLO, sub)), "GLO", P.GLO, [sub]]),   /* TIME BUS SET MIDI IN PLAY */
+      ...Array.from({ length: x.w_subs(P.GLO) }, (_, sub) => [cstr(x, x.w_page_label(P.GLO, sub)), "GLO", P.GLO, [sub]]),   /* TIME MIX BUS SET NAME COLOR MIDI IN PLAY HELP */
     ];
     const pages = $("[data-pages]");
     if (pages) pages.innerHTML = `<table><thead><tr><th>Page</th><th>Button</th><th>Knobs</th></tr></thead><tbody>${BLOCKS.map(([t, b, page, subs]) =>

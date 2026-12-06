@@ -7,6 +7,11 @@
 
 static int16_t w_buf[2 * 128];
 static uint8_t w_inf[32];
+#define W_SEQ_GLOBAL_FIELDS 4
+#define W_SEQ_TRACK_FIELDS 6
+#define W_SEQ_META_BYTES (W_SEQ_GLOBAL_FIELDS + M2K_TRACKS * W_SEQ_TRACK_FIELDS)
+#define W_SEQ_STEP_BYTES (M2K_TRACKS * M2K_STEPS * 4)
+static uint8_t w_seq_data[W_SEQ_META_BYTES + W_SEQ_STEP_BYTES + M2K_LOCKS * 4];
 
 EXPORT int16_t *w_audio(void) { return w_buf; }
 EXPORT void w_render(int n) { m2k_render(w_buf, n); }
@@ -38,7 +43,8 @@ EXPORT void w_tempo(int d) { m2k_tempo(d); }
 /* what knob k turns on a page, for machine m: the panel's labels follow the screen */
 EXPORT const char *w_knob(int page, int sub, int m, int k)
 {
-    int code = knob_param(page % PG_COUNT, sub, k & 3);
+    int code = page % PG_COUNT == PG_LFO && sub == 0 && k >= 0 && k < 8
+        ? lfo_param(lfo_selected(), k / 4, k % 4) : knob_param(page % PG_COUNT, sub, k & 3);
     if (code == NONE) return "";
     return code < 8 ? MI[m % M_COUNT].syn[code].s4 : pinfo(0, code)->s4;
 }
@@ -47,12 +53,21 @@ EXPORT const char *w_knob(int page, int sub, int m, int k)
 EXPORT int w_pages(void) { return PG_COUNT; }
 EXPORT int w_subs(int page) { return NSUB[page % PG_COUNT]; }
 EXPORT const char *w_page_label(int page, int sub) { static char o[12]; page_label(page % PG_COUNT, sub, o); return o; }
-EXPORT int w_kcode(int page, int sub, int k) { return knob_param(page % PG_COUNT, sub, k & 3); }
+EXPORT int w_kcode(int page, int sub, int k)
+{
+    return page % PG_COUNT == PG_LFO && sub == 0 && k >= 0 && k < 8
+        ? lfo_param(lfo_selected(), k / 4, k % 4) : knob_param(page % PG_COUNT, sub, k & 3);
+}
 EXPORT const char *w_kname(int page, int sub, int m, int k)
 {
-    int code = knob_param(page % PG_COUNT, sub, k & 3);
+    int code = page % PG_COUNT == PG_LFO && sub == 0 && k >= 0 && k < 8
+        ? lfo_param(lfo_selected(), k / 4, k % 4) : knob_param(page % PG_COUNT, sub, k & 3);
     if (code == NONE) return "";
     return code < 8 ? MI[m % M_COUNT].syn[code].name : pinfo(0, code)->name;
+}
+EXPORT int w_lfo_code(int lfo, int k)
+{
+    return lfo >= 0 && lfo < 3 && k >= 0 && k < 8 ? lfo_param(lfo, k / 4, k % 4) : -1;
 }
 
 /* the patch editor: the open pattern's tracks read and set as the panel sets them (kept, dirty, saved with the store),
@@ -81,11 +96,18 @@ EXPORT void w_mirror_machine(int t, int m) { if (m >= 0 && m < M_COUNT) pat[cur_
 /* MODE (P_AMOD) as a sound keeps it, the arp's six (POLY is the pattern's, not a sound's): the screen's seven
  * (amod_value's) from it, for its name */
 static int w_amod7(int v) { const int m = (v * 6) >> 7; return enc(m ? m + 1 : 0, 7); }
+static int w_valid_param_code(int code)
+{
+    if (code == 0xFF || code >= 0xC0) return 1;
+    if (code >= 0x80) return (code & 0x7F) < G_COUNT;
+    return code >= 0 && code < P_COUNT;
+}
 
 EXPORT const char *w_fmt(int t, int code, int v)
 {
     static char o[32];
     const char *u = "";
+    if (!w_valid_param_code(code)) { s_cpy(o, "INVALID"); return o; }
     if (code == P_AMOD) v = w_amod7(v);
     fmt(pinfo(t % M2K_TRACKS, code), t % M2K_TRACKS, v, o, &u);
     if (*u) { char *e = o; while (*e) e++; *e++ = ' '; s_cpy(e, u); }
@@ -96,10 +118,79 @@ EXPORT int w_kmax(int t, int code) { return kind_max(pinfo(t % M2K_TRACKS, code)
 EXPORT int w_kchoices(int t, int code) { return code == P_AMOD ? 6 : kind_choices(pinfo(t % M2K_TRACKS, code)->kind); }   /* (MODE: the arp's) */
 EXPORT int w_enc(int i, int n) { return enc(i, n); }
 EXPORT int w_choice(int t, int code, int v) { return code == P_AMOD ? (v * 6) >> 7 : choice_of(pinfo(t % M2K_TRACKS, code)->kind, v); }
+EXPORT const char *w_param_name(int t, int code) { return w_valid_param_code(code) ? pinfo(t % M2K_TRACKS, code)->name : "INVALID"; }
+EXPORT const char *w_param_s4(int t, int code)
+{
+    if (!w_valid_param_code(code)) return "INVALID";
+    return pinfo(t % M2K_TRACKS, code)->s4;
+}
 EXPORT int w_cc_of(int code)
 {
     for (int cc = 0; cc < 128; cc++) if (mm_cc_param(cc) == code) return cc;
     return -1;
+}
+
+/* A read-only snapshot for the Patch Editor: four pattern globals, six fields per track (speed, lane, length, chance,
+ * voices, mute), then four bytes per step and per lock. This stays separate from the core's live pattern. */
+EXPORT const uint8_t *w_sequence(void)
+{
+    const m2k_pattern_t *p = PAT(cur_pat);
+    uint32_t at = 0;
+    w_seq_data[at++] = p->glob[G_TMPO];
+    w_seq_data[at++] = p->glob[G_SWNG];
+    w_seq_data[at++] = p->glob[G_LEN];
+    w_seq_data[at++] = p->glob[G_ACNT];
+    for (int t = 0; t < M2K_TRACKS; t++) {
+        w_seq_data[at++] = p->glob[G_SPD1 + t];
+        w_seq_data[at++] = p->glob[G_LANE1 + t];
+        w_seq_data[at++] = p->glob[G_TLEN1 + t];
+        w_seq_data[at++] = p->glob[G_TPRB1 + t];
+        w_seq_data[at++] = p->glob[G_POLY1 + t];
+        w_seq_data[at++] = (uint8_t)((p->mute >> t) & 1);
+    }
+    for (int t = 0; t < M2K_TRACKS; t++) for (int s = 0; s < M2K_STEPS; s++) {
+        const m2k_step_t *st = &p->step[t][s];
+        w_seq_data[at++] = st->note;
+        w_seq_data[at++] = st->flags;
+        w_seq_data[at++] = st->cond;
+        w_seq_data[at++] = st->rtrg;
+    }
+    for (int i = 0; i < M2K_LOCKS; i++) {
+        const m2k_lock_t *l = &p->lock[i];
+        w_seq_data[at++] = l->trk;
+        w_seq_data[at++] = l->step;
+        w_seq_data[at++] = l->param;
+        w_seq_data[at++] = l->val;
+    }
+    return w_seq_data;
+}
+EXPORT int w_sequence_size(void) { return sizeof w_seq_data; }
+EXPORT int w_sequence_tracks(void) { return M2K_TRACKS; }
+EXPORT int w_sequence_steps(void) { return M2K_STEPS; }
+EXPORT int w_sequence_locks(void) { return M2K_LOCKS; }
+EXPORT int w_seq_code(int field, int t)
+{
+    int g;
+    if (t < 0 || t >= M2K_TRACKS) return -1;
+    switch (field) {
+    case 0: g = G_TMPO; break;
+    case 1: g = G_SWNG; break;
+    case 2: g = G_LEN; break;
+    case 3: g = G_ACNT; break;
+    case 4: g = G_SPD1 + t; break;
+    case 5: g = G_LANE1 + t; break;
+    case 6: g = G_TLEN1 + t; break;
+    case 7: g = G_TPRB1 + t; break;
+    case 8: g = G_POLY1 + t; break;
+    default: return -1;
+    }
+    return 0x80 | g;
+}
+EXPORT const char *w_seq_condition(int cond) { return cond >= 0 && cond < C_COUNT ? COND_N[cond] : ""; }
+EXPORT const char *w_seq_type(int flags) { return TTYPE_N[ttype_of(flags & ST_TTYPE)]; }
+EXPORT int w_seq_span(int t, int s)
+{
+    return t >= 0 && t < M2K_TRACKS && s >= 0 && s < M2K_STEPS ? span_of(t, s) : 0;
 }
 
 /* what the page shows next to the panel */

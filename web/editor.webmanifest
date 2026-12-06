@@ -1,0 +1,19 @@
+{
+  "id": "./editor.html",
+  "name": "MONO2K Patch Editor",
+  "short_name": "MONO2K Editor",
+  "description": "Edit MONO2K patterns, hear changes and connect to an FM-1.",
+  "start_url": "./editor.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f1ec",
+  "theme_color": "#f2f1ec",
+  "icons": [
+    {
+      "src": "brand/editor-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

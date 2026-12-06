@@ -7,7 +7,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   /* the firmware, fetched and compiled once for every copy the page runs */
-  const wasmP = fetch("m2k.wasm?v=124").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  const wasmP = fetch("m2k.wasm?v=130").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
   window.M2K_CORE = { bytes: wasmP, module: wasmP.then((b) => WebAssembly.compile(b)) };
   const NS = "http://www.w3.org/2000/svg";
   const css = () => getComputedStyle(document.documentElement);
@@ -185,10 +185,10 @@
       e.cap.setAttribute("stroke-width", q === 3 ? 3 : 1.5);
     }
     for (let i = 0; i < 14; i++) {
-      const v = L[27 + i], e = btnEl[i], q = v > 200 ? 3 : v > 60 ? 2 : 0;
+      const v = L[27 + i], e = btnEl[i], q = v > 200 ? 3 : v > 128 ? 2 : v > 0 ? 1 : 0;
       if (q === e.lvl) continue;
       e.lvl = q;
-      e.cap.setAttribute("fill", q === 3 ? "currentColor" : q === 2 ? "url(#pCheck)" : "var(--paper)");
+      e.cap.setAttribute("fill", q === 3 ? "currentColor" : q === 2 ? "url(#pCheck)" : q === 1 ? "url(#pDots)" : "var(--paper)");
       e.t.setAttribute("fill", q === 3 ? "var(--paper)" : "currentColor");
       if (e.hint) e.hint.setAttribute("fill", q === 3 ? "var(--paper)" : "currentColor");
     }
@@ -196,7 +196,7 @@
 
   // ------------------------------------------------------------------------------------------------- the LCD
   const lcd = $("lcd"), lg = lcd.getContext("2d"), limg = lg.createImageData(240, 240);
-  /* the screen's two colours: the firmware draws light (ink on paper) or dark (its negative, GLO > SET), and
+  /* the screen's two colours: the firmware draws light (ink on paper) or dark (its negative, GLO > COLOR), and
    * the palette gives the dark and the light colour for either */
   const PALETTES = [
     { name: "Paper", dark: "#0b0b0b", light: "#f2f1ec" },
@@ -284,7 +284,7 @@
       try { ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" }); }
       catch (e) { ctx = new AudioContext({ latencyHint: "interactive" }); }
       ctx.onstatechange = () => sndShow();
-      await ctx.audioWorklet.addModule("worklet.js?v=35");
+      await ctx.audioWorklet.addModule("worklet.js?v=36");
       node = new AudioWorkletNode(ctx, "mono2k", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       node.connect(ctx.destination);
       const analyser = ctx.createAnalyser();          /* the hero listens: its letters kick on the beat */
@@ -506,12 +506,12 @@
     const x = pre, grid = $("pgrid");
     if (!x.w_pages) return;
     const P = { HOME: 0, SYN: 1, AMP: 2, FILT: 3, FX: 4, LFO: 5, ARP: 6, GLO: 7 };
-    const knobs = (page, subs, m) => subs.flatMap((sub) => [0, 1, 2, 3].map((k) => ({ s4: cstr(x, x.w_knob(page, sub, m, k)), name: cstr(x, x.w_kname(page, sub, m, k)), code: x.w_kcode(page, sub, k) })))
+    const knobs = (page, subs, m) => subs.flatMap((sub) => Array.from({ length: page === P.LFO && sub === 0 ? 8 : 4 }, (_, k) => ({ s4: cstr(x, x.w_knob(page, sub, m, k)), name: cstr(x, x.w_kname(page, sub, m, k)), code: x.w_kcode(page, sub, k) })))
       .filter((r) => r.name);
     const blocks = [
       ["SYN", P.SYN, [0, 1]], ["AMP", P.AMP, [0, 1, 2]], ["FILTER", P.FILT, [0, 1, 2]],
       ...[0, 1, 2, 3].map((sub) => [cstr(x, x.w_page_label(P.FX, sub)), P.FX, [sub]]),
-      ...[0, 1, 2].map((l) => [`LFO ${l + 1}`, P.LFO, [2 * l, 2 * l + 1]]),
+      ["LFO", P.LFO, [0]],
       ["ARP", P.ARP, [0]], ["HOME", P.HOME, [0]],
       ...[0, 1, 2].map((sub) => [cstr(x, x.w_page_label(P.GLO, sub)), P.GLO, [sub]]),   /* TIME, BUS, SET */
     ];
