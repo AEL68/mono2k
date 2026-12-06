@@ -10,11 +10,17 @@ enforces the rules below.
 
 ## The 4 px grid
 
-Every position, size, gap and text baseline is a multiple of 4. A text sits on its baseline (the row under its
-capitals): `tx_b` draws it there. The content keeps 4 px from the screen's sides, `[4, 236)`.
+Every position, size, gap and text baseline is a multiple of 4, except GLO > MIX: six 32 px rows have a 34 px pitch
+for 2 px gaps, with their contents centered to each row; and the FM-1 GLO battery indicator, a 16 x 10 px icon. Each of
+MIX's four 52 px columns centers its label and value;
+the selected row's full-height, 20 px icons start 5 px above its top, with values below. Only that row shows icons;
+inactive values share a baseline with their T1–T6 labels. A text sits on its baseline (the row under its capitals):
+`tx_b` draws it there. The content keeps 4 px from the screen's sides, `[4, 236)`.
+On the FM-1, the GLO header also shows a 16 x 10 px, three-tag battery indicator, updated from the battery-divider
+SARADC reading.
 
 ```
-y 0-15    header   ink bar, its ends rounded: [A01] CIRCUIT            (GRID) [HOLD] o 126 >
+y 0-15    header   ink bar, its ends rounded: [A01] CIRCUIT              o 126 >
 y 16-59   knobs    four columns of 60: the value as a picture (rows 20-39), the label under it (baseline 56), 4 px in
 y 60      rule     dotted, the only line between bands
 y 64-199  stage    the page's picture across [4, 236) x [68, 180); its info line on baseline 196
@@ -76,7 +82,8 @@ pictures ease to a new value (a third of the way each 33 ms), calm or not.
 - **Stage** (rows 64-199): the picture `[4, 236) x [68, 180)`, the info line on baseline 196. The info line says what
   turns (the knob's full name at the left, its value and unit at the right, LOCK solid or REC blinking before them),
   a held step (its number, its condition, ratchet, trig type, accent, slide solid, its note at the right), else the
-  picture's own names (AMP's A H D R under their segments, FILT's decades, LFO's rates, GLO's times ...).
+  picture's own names (AMP's A H D R under their segments, FILT's decades, LFO's rates, GLO's times ...). FX shows
+  the other three sets as rows of parameter icons and labels; the active set remains in the top knob strip.
 - **Steps** (rows 204-223): 16 cells 8 x 8 at `60k + 8 + 12i`, rows 208-215. HOME shows its four bars there.
 - **Footer** (ink, rows 224-239, its corners rounded): the pattern's four bars (8 x 8 at x 4, 16, 28, 40: in view solid, used framed,
   past the end dotted, the playing one marked), the breadcrumb from x 56 (track > machine > page, the machine's badge
@@ -86,8 +93,7 @@ pictures ease to a new value (a third of the way each 33 ms), calm or not.
 
 - **Areas are bars**: two columns on, one off (`bar_col`), from a dotted floor or a dotted zero line (`bar_bi` for
   both sides). All solid at rest; while a knob turns, its part stays solid and the rest goes light (one column in
-  three). The envelope, the filter's response, the LFOs, the destruction, the EQ, the echoes, the reverb's tail, the
-  arp's notes, the Grids lanes.
+  three). The envelope, the filter's response, the LFOs, the reverb's tail, the arp's notes, the Grids lanes.
 - **References are dotted** on the screen's checker (`(x + y)` even), so they meet in step: floors, zero lines, full
   and half levels, cutoffs, cursors.
 - **Editable points are handles**: 5 x 5 framed on paper, 7 x 7 solid while their knob turns.
@@ -112,28 +118,35 @@ message's tail. Dark mode inverts the whole screen.
   beat a row, a trig solid with its note (framed on a condition), locks a notch, an accent a bar at its foot, a slide a
   dotted edge, ratchets dots, a length a line through the steps it lasts over.
 - **SYN**: the class and style, the model in F_L, punch, metal, plastic five cells each; the mark at the right, a cell
-  a machine under it; at the foot which machine and `[ALGO] MACHINE`. SND: the library as a menu.
+  a machine under it; at the foot which machine and `[ALGO] PAGE`. ALGORITHM cycles SYN's pages; EDIT does too. SND: the library as a menu.
 - **AMP**: the envelope on the voice's curves as an ADSR (A H D S R under their segments; HOLD's flat top where it
   has one, SUS 0 the one-shot's fall); page 2 a picture under each knob (drive, level, pan, glide); page 3 the
-  envelope again, HOLD its knob.
+  envelope again, HOLD its knob. ENV and ALGORITHM both cycle pages.
 - **FILT**: the response, its cutoffs' handles, the width on the floor while WDTH turns, the decades; pages 2 and 3
   the curve where the envelope takes it and the envelope (an ADSR where FSUS has a sustain): page 2's knobs its
-  segments, page 3's (B-OF W-OF) the curve at its reach.
+  segments, page 3's (B-OF W-OF) the curve at its reach. SEL and ALGORITHM both cycle pages.
 - **FX**: EQ and RATE each a row named at its left; DELAY's echoes; DSTR's sine; MOD's sweep and its mix.
-- **LFO**: the three in rows 36 px apart (`lfo_page`), each its number (solid for the one the knobs turn), its wave
-  72 wide at its depth with a cursor and a marker live, a cable to its destination's name and track; NO DEPTH or TURN
-  DEST where it moves nothing. Pages LFO1 LFO2 LFO3 (DEST WAVE SPD DPTH), then LFO1+ .. LFO3+ (TRCK TRIG MULT PHAS).
+- **LFO**: the selected LFO's live wave, 100 wide at its depth with a cursor and marker, a cable to its destination's
+  name and track; NO DEPTH where it moves nothing. The knob strip shows the selected row (DEST WAVE SPD DPTH or TRCK
+  TRIG MULT PHAS); below, the other row and the LFO number being edited. ALGORITHM switches rows; SELECT changes
+  the track; LFO cycles LFO 1–3.
   A knob an LFO moves, on any page: a marker 4 x 3 swinging on a dotted line under its picture (`knob_mod`).
 - **ARP**: the notes as a staircase, the sounding one solid; on POLY (1.11, `poly_picture`) the voices side by side,
   the lead's first, each its track over a box of its amp (filled as it sounds; a key holding it, its track solid) and
   its note under it on baseline 180, VOICES at the top right, HOLD at the left; the knobs MODE VOIC (a free square
   where RNG was) GATE. GRIDS Hortator's map (a dot a node, the four read solid, the place a marker) and the three
-  lanes; LANES the three, each its followers. A POLY voice's lane on HOME and its cell on GLO > PLAY name its lead
-  where the machine's model and the load are.
-- **GLO**: TIME the tempo in F_L and the four beats under the knobs; BUS the reverb's tail; SET the project and the
+  lanes; LANES the three, each its followers. ALGORITHM or ARP cycles these pages. A POLY voice's lane on HOME and
+  its cell on GLO > PLAY name its lead where the machine's model and the load are.
+- **GLO**: MIX is a full-screen exception to the bands: no header, six compact track rows with 2 px gaps, the selected
+  row inverted; its full-height 20 px parameter icons start 5 px above the row, while inactive rows show values only.
+  Inactive values share the track label's baseline; its columns center labels and values together. TIME the tempo in F_L
+  and the four beats
+  under the knobs; BUS the reverb's tail;
+  SET the project and the
   disc; MIDI the channels and clocks; IN the ports; PLAY the mutes, the bar and the FM-1's meter (CPU, CPU2, DROP on
   baseline 168, a 2-row bar under each share; DROP solid a second after a short; dashes where the platform says
   nothing), a mute's wait on the info line; HELP the manual, ten pages (KNOB 1), a title and seven lines each.
+  GLO or ALGORITHM cycles its pages.
 
 ## Lists
 
@@ -162,11 +175,9 @@ the content of the cell its ink begins in (`CELL`: the header, the knobs' column
 
 ## The splash
 
-2.1 s at power on, then a 0.4 s dithered wipe into HOME; any key, button or knob (not MASTER) skips it, the press and
-its release swallowed. One surface in dithered 3D on ink, its height morphing from one of MONO2K's shapes into the
-next (the wordmark's letters, the wave bank, GND-SIN's dome, the wavefolds, the letters' relief), the camera swinging
-once and rising as it resolves into the crisp wordmark, then the type. `m2k_host DIR --splash`, `tools/splash.py DIR`;
-`m2k_draw --splash -a` every frame's cost.
+The MONO2K wordmark alone stays on screen for 6 s, then a 0.4 s dithered wipe leads into HOME. A button press skips
+the intro; its press and release are swallowed. Keys and non-master encoders are ignored during the intro. `m2k_host DIR --splash`,
+`tools/splash.py DIR`; `m2k_draw --splash -a` every frame's cost.
 
 ## Costs
 
