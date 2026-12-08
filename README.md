@@ -1,28 +1,36 @@
 # MONOMA26 -- MONO2K
 
 This fork of MONO2K was intend for my personnal use first...
-USE IT AT YOUR OWN RISK.
+>> USE IT AT YOUR OWN RISK.
 thank you inigohernandez for your real TOP firmware.
+
+
 
 **Six mono machines for the M-VAVE FM-1.** A Monomachine-style synthesizer firmware: six tracks, each one machine,
 a 64-step sequencer with parameter locks, trig conditions and ratchets, and a lofi bus that breaks the sound
 beautifully. A 1-bit screen: dithered type and machine marks, Swiss grid, PS1-era glitches.
 
-> **Status: 0.9.1.** The core (sound, sequencer, screen) runs in the browser, on a computer and on the FM-1. The FM-1
+> **Status: 0.9.1.** The core (sound, sequencer, screen) runs on the FM-1. The FM-1
 > build (`firmware/fm1/`: the open FM-1 platform around this core) keeps one project of 64 patterns (bank A the
 > demos, B–D blank). 
+
+Upload the FW in your FM-1 via the fabulous tool  M-Falsher [M-flasher site](https://jvitkauskas.github.io/m-apps/flasher/)
 
 
 ## On the FM-1
 
-- **What it keeps.** MONO2K saves into its own store, the last 128 KiB of the FM-1's data area (`0xC0000`–`0xE0000`):
+- **What it keeps.** MONOMA26--MONO2K saves into its own store, the last 128 KiB of the FM-1's data area (`0xC0000`–`0xE0000`):
   one project of 64 patterns and its sound library. It does not read the projects, presets or samples of other
   firmwares, and its first save overwrites whatever another firmware kept in that area. Back up with the firmware
   you are on before you switch.
-- **Back up MONOMA26 -- MONO2K.** The [Patch Editor](https://github.com/AEL68/mono2k/blob/main/web/editor.html) reads the FM-1's store
-  over USB (Chrome or Edge) and saves it as a `.m2ks` file; it writes one back the same way. The editor displays now the pattern grid.
+
+- **Back up MONOMA26 -- MONO2K.** The [Patch Editor]( https://ael68.github.io/mono2k/web/editor.html) reads the FM-1's store
+  over USB (Chrome or Edge) and saves it as a `.m2ks` file; it writes one back the same way. 
+  >> The editor displays now the pattern grid.
+  >> it corrects the small offset in the LFO parameters.
+
 - **Leave it.** Install another firmware as usual (the FM-1 Firmware Hub, or its maker's installer): MONO2K starts the
-  new package's update loader, as Felucca does, whose loader it carries.
+  new package's update loader, as Felucca does, whose loader it carries. 
 - **USB.** It shows up as a MIDI device named "MONO2K FM-1" and answers the identity FM-1_980. While it updates, the
   update loader shows up as "Felucca Update", the loader being Felucca's.
 - **Rescue.** Hold OCT− while switching on: the FM-1 starts the updater only and waits for a package over USB.
