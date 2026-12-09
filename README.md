@@ -1,11 +1,11 @@
 # MONOMA26 -- MONO2K
 
 This fork of MONO2K was intend for my personnal use first...
-## USE IT AT YOUR OWN RISK.
+>>USE IT AT YOUR OWN RISK.
 thank you inigohernandez for your real TOP firmware.
 
-## WHAT CHANGES between MONOMA26 and MONO2K?
-## ** Most changes are done on the UI side to suite my own needs.
+>>WHAT CHANGES between MONOMA26 and MONO2K?
+>>** Most changes are done on the UI side to suite my own needs.
 
 > added: 
   - a color picker in GLO/COLOR menu. 
@@ -65,7 +65,7 @@ thank you inigohernandez for your real TOP firmware.
     changed the editor to display correctly the LFO parameters of all the 3 LFOs
     added a pettern grid display function.
 
-### ** That's all for the moment...
+> ** That's all for the moment...
 
 
 
