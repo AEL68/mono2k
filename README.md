@@ -4,6 +4,68 @@ This fork of MONO2K was intend for my personnal use first...
 >> USE IT AT YOUR OWN RISK.
 thank you inigohernandez for your real TOP firmware.
 
+- WHAT CHANGES between MONOMA26 and MONO2K?
+** Most changes are done on the UI side to suite my own needs.
+  = added: 
+  - a color picker in GLO/COLOR menu. 
+    STill in 1 bit display but you can choose between 4 styles of bkg and fgd colors.
+    added a menu COLOR and moved the scrn function (dark / light) to this place
+  - a battery indicator in GLO menu.
+    indicates the state of the battery with 3 bars,
+    fetched every 2 mins from the ADC to minimize impact on CPU
+  - menu to select the color intensity of menu button 
+    GLOW function in GLO/COLOR menu  enables to choose the PWM freq and adapt the backlight
+    (under 32, no backlight anymore)
+  - menu for naming the pattern in GLO/NAME
+    natively MONO2K stores with every pattern a string of 7 chars this menu enables to change it
+    button K1 enable to select a letter position in the string
+    button K2 enables to select the char (A..Z) and (0..9) and space
+    button K3 deletes the last char
+  - menu for mixing on one page in GLO/MIX menu page
+    button K1 for track level
+    button K2 for track pan
+    button K3 for delay send level
+    button K4 for verb send level
+    traks changes the selected track that is then highlighted and has the icons
+  - in GLO/PLAY menu added the ability to select for track mute either on the global level or pattern level
+    mute PAT: keeps the mute indicattions for the actual pattern only
+    mute GLO: is the global mute selection that applyes to every pattern
+    when selecting from GLO to PAT, the muted tracks go back to the selected state in PAT option
+  - in HOME latched added the mute function for tracks on the 6 last black keys,
+    in latched mode HOME popup window indicates "F#4-F#5: MUTE T1-6
+    this is compatible with the mute menu from GLO latched
+  - last, added a first spalsh screen on top of the mono2K splash
+    the only aim is for the user to know which FW he is playing on,
+    ... and my own programming fun!
+  == moded:
+  - the ALGORITHM encoder function changed
+    on HOME menu the ALGO still changes the sound engine
+    on other menu, it scroll between menu pages, but pages change can still be don by depressing the button
+    I find this solution more ergonomic as the switches are damned hard to press, this upsets me!
+  - LFO menu page updated to have quick acces to all the function of one LFO,
+    an LFO page dispays all the parameters of one LFO
+    turning ALGO encoders switches between rows of parameters
+    the parameters that are on top can be changes with encoders K1..4
+    To select LFO 1..3 we have to press the LFO button
+    To select an other track, trun the encoder SELECT
+  - FW menu page updated to have acces to all the fx parameters on one page
+    turning ALGO encoders switches between rows of parameters
+    the parameters that are on top can be changes with encoders K1..4
+    To select an other track, trun the encoder SELECT
+    Note: I had to sacrifice all the beautiful FX drawings from this page to get to this state...
+  - SAVING function changes:
+    many times in the mono2k i lost my work because of unwanted saving done without intention...
+    Now saving menu still occurs the same way, (long and short press on SAVE button) but,
+    short press ONLY saves the pattern and global datas of the selected pattern,
+    long press ONLY saves the entire image of the project when the answer to a prompt is explicitely YES!
+    no other saving are done... so when changing a global parameter, don't forget to save a pattern if you want to keep it.
+    This is intend to enjoy live playing without loosing your stored pattern.
+  - Updated editor:
+    changed the editor to display correctly the LFO parameters of all the 3 LFOs
+    added a pettern grid display function.
+
+** That's all for the moment...
+
 
 
 **Six mono machines for the M-VAVE FM-1.** A Monomachine-style synthesizer firmware: six tracks, each one machine,
