@@ -1,12 +1,13 @@
 # MONOMA26 -- MONO2K
 
 This fork of MONO2K was intend for my personnal use first...
->> USE IT AT YOUR OWN RISK.
+## USE IT AT YOUR OWN RISK.
 thank you inigohernandez for your real TOP firmware.
 
-- WHAT CHANGES between MONOMA26 and MONO2K?
-** Most changes are done on the UI side to suite my own needs.
-  = added: 
+## WHAT CHANGES between MONOMA26 and MONO2K?
+## ** Most changes are done on the UI side to suite my own needs.
+
+> added: 
   - a color picker in GLO/COLOR menu. 
     STill in 1 bit display but you can choose between 4 styles of bkg and fgd colors.
     added a menu COLOR and moved the scrn function (dark / light) to this place
@@ -37,7 +38,7 @@ thank you inigohernandez for your real TOP firmware.
   - last, added a first spalsh screen on top of the mono2K splash
     the only aim is for the user to know which FW he is playing on,
     ... and my own programming fun!
-  == moded:
+> moded:
   - the ALGORITHM encoder function changed
     on HOME menu the ALGO still changes the sound engine
     on other menu, it scroll between menu pages, but pages change can still be don by depressing the button
@@ -64,7 +65,7 @@ thank you inigohernandez for your real TOP firmware.
     changed the editor to display correctly the LFO parameters of all the 3 LFOs
     added a pettern grid display function.
 
-** That's all for the moment...
+### ** That's all for the moment...
 
 
 
